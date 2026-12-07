@@ -38,6 +38,59 @@ html = f'''<!doctype html>
 if ('serviceWorker' in navigator) {{
   window.addEventListener('load', () => {{ navigator.serviceWorker.register('sw.js').catch(() => {{}}); }});
 }}
+// Güncelleme: açılışta ve uygulamaya geri dönünce surum.json'a bakar; yeni sürüm varsa üstte şerit çıkar.
+// Ana ekranın altında her zaman 'Sürüm N · Güncelle' düğmesi durur (önbelleği temizleyip yeniden yükler).
+const UYG_SURUM = {SURUM};
+(() => {{
+  const egzersizde = () => !!document.querySelector('[id$="-calis"]:not(.hidden)') || (document.getElementById('rt-bar') && document.getElementById('rt-bar').classList.contains('on'));
+  async function guncelle() {{
+    const b = document.getElementById('gnc-serit-dugme'), a = document.getElementById('gnc-alt-dugme');
+    [b, a].forEach(x => {{ if (x) {{ x.disabled = true; x.textContent = 'Güncelleniyor…'; }} }});
+    try {{ if (navigator.serviceWorker) {{ const rr = await navigator.serviceWorker.getRegistrations(); await Promise.all(rr.map(x => x.update().catch(() => {{}}))); }} }} catch (e) {{}}
+    try {{ const k = await caches.keys(); await Promise.all(k.map(x => caches.delete(x))); }} catch (e) {{}}
+    location.replace(location.pathname + '?g=' + Date.now());
+  }}
+  // adres çubuğundaki ?g=... izini temizle
+  if (/[?&]g=/.test(location.search)) {{ try {{ history.replaceState(null, '', location.pathname); }} catch (e) {{}} }}
+  let yeni = 0;
+  function serit() {{
+    if (!yeni || egzersizde()) return;
+    let d = document.getElementById('gnc-serit');
+    if (!d) {{
+      d = document.createElement('div');
+      d.id = 'gnc-serit';
+      d.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99999;display:flex;align-items:center;justify-content:center;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 10px;background:#2e7d32;color:#fff;font:600 15px system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.3)';
+      const y = document.createElement('span'); y.textContent = 'Yeni sürüm var (' + yeni + ')';
+      const b = document.createElement('button'); b.id = 'gnc-serit-dugme'; b.textContent = 'Güncelle';
+      b.style.cssText = 'background:#fff;color:#2e7d32;border:0;border-radius:8px;padding:8px 16px;font:700 15px system-ui,sans-serif';
+      b.onclick = guncelle;
+      d.appendChild(y); d.appendChild(b); document.body.appendChild(d);
+    }}
+  }}
+  async function denetle() {{
+    try {{
+      const r = await fetch('surum.json?t=' + Date.now(), {{ cache: 'no-store' }});
+      if (!r.ok) return;
+      const j = await r.json();
+      if (j && j.surum > UYG_SURUM) {{ yeni = j.surum; serit(); }}
+    }} catch (e) {{}}
+  }}
+  function altDugme() {{
+    const ana = document.getElementById('ekran-ana');
+    if (!ana || document.getElementById('gnc-alt')) return;
+    const d = document.createElement('div');
+    d.id = 'gnc-alt';
+    d.style.cssText = 'margin-top:18px;text-align:center;opacity:.75;font-size:13px';
+    const y = document.createElement('span'); y.textContent = 'Sürüm ' + UYG_SURUM + ' · ';
+    const b = document.createElement('button'); b.id = 'gnc-alt-dugme'; b.className = 'alt kucuk'; b.textContent = 'Güncelle';
+    b.onclick = guncelle;
+    d.appendChild(y); d.appendChild(b); ana.appendChild(d);
+  }}
+  window.addEventListener('load', () => {{ altDugme(); denetle(); }});
+  document.addEventListener('visibilitychange', () => {{ if (document.visibilityState === 'visible') denetle(); }});
+  setInterval(() => {{ if (yeni) serit(); else denetle(); }}, 10 * 60 * 1000);
+  setInterval(serit, 3000);
+}})();
 (() => {{
   let kilit = null;
   const egzersizVar = () => !!document.querySelector('[id$="-calis"]:not(.hidden)') || (document.getElementById('rt-bar') && document.getElementById('rt-bar').classList.contains('on'));
@@ -76,7 +129,7 @@ self.addEventListener('activate', e => {{
 self.addEventListener('fetch', e => {{
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(
-    fetch(e.request).then(r => {{
+    fetch(e.request.mode === 'navigate' ? new Request(e.request.url, {{ cache: 'no-cache' }}) : new Request(e.request, {{ cache: 'no-cache' }})).then(r => {{
       if (r && r.ok) {{ const kopya = r.clone(); caches.open(ONBELLEK).then(c => c.put(e.request, kopya)); }}
       return r;
     }}).catch(() => caches.match(e.request).then(r => r || caches.match('index.html')))
@@ -84,4 +137,5 @@ self.addEventListener('fetch', e => {{
 }});
 '''
 open('sw.js', 'w', encoding='utf-8').write(sw)
+json.dump({'surum': int(SURUM)}, open('surum.json', 'w', encoding='utf-8'))
 print('PWA hazır, index.html', len(html) // 1024, 'KB')
