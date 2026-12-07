@@ -1908,7 +1908,7 @@ const KELIME_BANKASI = {"yetiskin": {"tek": ["masa", "sandalye", "kapı", "pence
 function kelimeBanka(m){ return m === 'cocuk' ? KELIME_BANKASI[sinif] : KELIME_BANKASI.yetiskin; }
 const KW_AYAR = {
   cocuk:    { min:600, max:2500, varsayilan:1200, sureler:[30, 60, 90],  sure:60 },
-  yetiskin: { min:300, max:1500, varsayilan:700,  sureler:[60, 120, 180], sure:120 }
+  yetiskin: { min:200, max:1500, varsayilan:700,  sureler:[60, 120, 180], sure:120 }
 };
 const KW_MOD_ACIKLAMA = {
   tek: 'Her seferinde tek kelime.',
@@ -4164,6 +4164,7 @@ function syBitir(){
   lsYaz('sy-gecmis-' + mod + '-' + sv.id, JSON.stringify(g.slice(-10)));
   syDetay(sv, mesaj);
 }
+function syGorulenOku(){ try { return JSON.parse(lsOku('sy-gorulen-' + mod) || '[]'); } catch(e){ return []; } }
 function syGorulenYaz(){
   const d = syGorulenOku().concat(Array.from(syGorulenOturum));
   lsYaz('sy-gorulen-' + mod, JSON.stringify(d.slice(-500)));
@@ -6686,9 +6687,48 @@ const KW_YG = [ { mod:'tek', ad:'Tek kelime', a:1000, b:600 }, { mod:'iki', ad:'
                 { mod:'uc', ad:'Üç kelime', a:1000, b:700 }, { mod:'karisik', ad:'Karışık', a:700, b:500 } ];
 const KW_YG_ADIM = 40;
 function rtKwY(){
-  const z = rtGzDurum('kw').z, k = Math.min(3, Math.floor(z / KW_YG_ADIM)), g = KW_YG[k];
-  const f = Math.min(1, (z - k * KW_YG_ADIM) / (KW_YG_ADIM - 1));
-  return { mod:g.mod, ad:g.ad, ms: Math.round((g.a + (g.b - g.a) * f) / 10) * 10 };
+  // oynayışa bağlı: her aşama 15 oynayış, her oynayışta 20 ms hızlanır
+  const p = rtOyDurum('kw').p, k = Math.min(3, Math.floor(p / KW_OY_ADIM)), g = KW_OY[k];
+  const j = Math.min(KW_OY_ADIM - 1, p - k * KW_OY_ADIM);
+  return { mod:g.mod, ad:g.ad, ms: g.a - 20 * j };
+}
+// ---- Yetişkin rutini: Kelime Yakala ve Sayıyı Yakala takvim gününe değil OYNAYIŞA bağlı ilerler (7 Aralık 2026)
+// kw: p = oynayış sayısı (0..60); sy: p = seviye sırası. Ek tur sayılmaz. 14 günden uzun arada bir kez geri.
+const KW_OY = [ { mod:'tek', ad:'Tek kelime', a:500 }, { mod:'iki', ad:'İki kelime', a:600 },
+                { mod:'uc', ad:'Üç kelime', a:700 }, { mod:'karisik', ad:'Karışık', a:600 } ];
+const KW_OY_ADIM = 15;
+const RT_OY = { kw:1, sy:1 };
+function rtOyTavan(id){ return id === 'kw' ? KW_OY.length * KW_OY_ADIM : RT_LIST.sy.uygun().length - 1; }
+function rtOyAnahtar(id){ return 'rt-oy-' + id + '-' + rtAnahtarMod(); }
+function rtOyDurum(id){
+  const k = rtOyAnahtar(id);
+  let s = rtJson(k, null);
+  if (!s || !isFinite(s.p)) {
+    // ilk kez: eski sistemdeki aşamayı/seviyeyi koru (geriye düşme)
+    const eski = rtJson(rtGzAnahtar(id), null);
+    const z = eski && isFinite(eski.z) ? eski.z : 0;
+    s = { p: id === 'kw' ? Math.min(3, Math.floor(z / KW_YG_ADIM)) * KW_OY_ADIM : Math.floor(z / RT_GZ_ADIM), son: null, ceza: null };
+    lsYaz(k, JSON.stringify(s));
+  }
+  if (s.son && rtGunFark(rtBugun(), s.son) > 14 && s.ceza !== s.son) {
+    s.p -= id === 'kw' ? 3 : 1; s.ceza = s.son; lsYaz(k, JSON.stringify(s));
+  }
+  s.p = Math.max(0, Math.min(rtOyTavan(id), s.p));
+  return s;
+}
+// Rutin adımı bitince (yetişkin, ek tur değil): zordu = geri; kw: tam oynandıysa +1; sy: 8/10+ ileri, 5 altı geri
+function rtOyBitir(id, zordu, erken, olc){
+  const s = rtOyDurum(id);
+  if (id === 'kw') {
+    if (zordu) s.p -= 3;
+    else if (!erken) s.p += 1;
+  } else {
+    if (zordu) s.p -= 1;
+    else if (olc != null && isFinite(olc)) { if (olc >= 0.8) s.p += 1; else if (olc < 0.5) s.p -= 1; }
+  }
+  s.p = Math.max(0, Math.min(rtOyTavan(id), s.p));
+  s.son = rtBugun();
+  lsYaz(rtOyAnahtar(id), JSON.stringify(s));
 }
 const RT_GZ_ADIM = 12;
 function rtGzAnahtar(id){ return 'rt-gz-' + id + '-' + rtAnahtarMod(); }
@@ -6709,12 +6749,12 @@ function rtGzDurum(id){
   s.z = Math.max(0, Math.min(rtGzTavan(id), s.z));
   return s;
 }
-function rtGzSeviye(id){ if (id === 'sa') { const l = saYgListe(); return l[Math.min(l.length - 1, Math.floor(rtGzDurum('sa').z / RT_GZ_ADIM))]; } if (id === 'kw') return Math.min(5, Math.floor(rtGzDurum('kw').z / KW_YG_ADIM)); return Math.min(RT_LIST[id].uygun().length - 1, Math.floor(rtGzDurum(id).z / RT_GZ_ADIM)); }
+function rtGzSeviye(id){ if (RT_OY[id]) return id === 'sy' ? rtOyDurum('sy').p : Math.min(3, Math.floor(rtOyDurum('kw').p / KW_OY_ADIM)); if (id === 'sa') { const l = saYgListe(); return l[Math.min(l.length - 1, Math.floor(rtGzDurum('sa').z / RT_GZ_ADIM))]; } if (id === 'kw') return Math.min(5, Math.floor(rtGzDurum('kw').z / KW_YG_ADIM)); return Math.min(RT_LIST[id].uygun().length - 1, Math.floor(rtGzDurum(id).z / RT_GZ_ADIM)); }
 // Seviye içi ilerleme 0..1 (kolay haftada alttaki seviye de baştan başlamasın diye aynı kesir kullanılır)
 function rtGzKesir(id){ return (rtGzDurum(id).z % RT_GZ_ADIM) / (RT_GZ_ADIM - 1); }
 // Rutinde süre çarpanı: seviyenin başında 1,3 kat rahat, sonunda seviyenin kendi değeri
 function rtGzCarpan(id){
-  if (mod === 'cocuk' || !RT_GZ[id] || typeof rtHizKilitli !== 'function' || !rtHizKilitli()) return 1;
+  if (mod === 'cocuk' || !RT_GZ[id] || RT_OY[id] || typeof rtHizKilitli !== 'function' || !rtHizKilitli()) return 1;
   return Math.round((1.3 - 0.3 * Math.min(1, rtGzKesir(id))) * 1000) / 1000;
 }
 function rtGzZordu(id){
@@ -7302,7 +7342,8 @@ el('rt-fb-devam').onclick = () => {
   } else {
     let d = { kolay: 1, tam: 0, zor: -1 }[rt.z] || 0;
     if (RT_EGZ[id].kat === 'oku' && id !== 'tr' && rt.an !== 'evet') d = Math.min(d, rt.an === 'hayir' ? -1 : 0);
-    if (mod !== 'cocuk' && RT_GZ[id]) {
+    if (RT_OY[id]) rtOyBitir(id, d < 0, rt.erken, rt.olc);
+    else if (mod !== 'cocuk' && RT_GZ[id]) {
       // oyun: zorluk puanı günlük kendiliğinden artar; 'Zordu' / 'anlamadım' 3 puan geri çeker
       if (d < 0) rtGzZordu(id);
     } else if (rtGunVar(id)) {
