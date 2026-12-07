@@ -255,7 +255,7 @@
   .pd-alan { position:relative; background:var(--card); border-radius:12px; height:62vh; min-height:300px; overflow:hidden; padding:0 16px; }
   .pd-ic { position:relative; will-change: transform; padding: 16px 0 70vh; }
   .pd-ic p { margin: 0 0 1em; }
-  .pd-perde { position:absolute; top:0; left:-16px; right:-16px; background:var(--perde); transform-origin: top; transform: scaleY(0); will-change: transform; z-index:2; }
+  .pd-perde { position:absolute; top:0; left:-16px; right:-16px; background:var(--perde); transform: translate3d(0,-100%,0); will-change: transform; z-index:2; }
   .bg-ob { filter: blur(.34em); opacity:.7; transition: filter .15s, opacity .15s; border-radius:6px; padding:2px 3px; }
   .bg-hafif .bg-ob { filter: blur(.17em); opacity:.8; }
   .bg-ob.on { filter: none; opacity:1; }
@@ -1628,7 +1628,7 @@ function noktaSahnesiKur(ad){
   noktaSayisi = noktalar.length;
 }
 function metniYukle(){
-  obekOnceki = -1; kaydirIptal++; obekGeoHazir = false; obekC = []; obekCs = []; obekSatirY = [];
+  obekOnceki = -1; kaydirIptal++; obekGeoHazir = false; obekC = []; obekCs = []; obekM = []; obekSatirY = []; obekSonX = 0;
   const m = metinSec(rtYetMetinSuz(obekHavuz));
   obekAktifMetin = m;
   const sahne = el('sahne');
@@ -1689,7 +1689,7 @@ function yumusakKaydir(sahne, hedef){
 }
 let obekOnceki = -1, kaydirIptal = 0, mAralik = 1, mHedef = 0;
 // ---- Öbek okuma: metin okuma noktasıyla birlikte sürekli akar (kare kare), vuruşta yalnız vurgu değişir ----
-let obekC = [], obekCs = [], obekSatirY = [], obekGeoW = 0, obekGeoHazir = false, obekVT = 0, obekRafId = 0;
+let obekC = [], obekCs = [], obekM = [], obekSatirY = [], obekGeoW = 0, obekGeoHazir = false, obekVT = 0, obekRafId = 0, obekSonX = 0, obekAr = 1, obekBitis = 0;
 function obekGeoKur(){
   const sahne = el('sahne'), ic = el('obek-ic');
   const iw = Math.max(1, ic.clientWidth);
@@ -1718,9 +1718,30 @@ function obekGeoKur(){
     }
     return t;
   });
+  // Vuruş sınırlarında hız birden değişmesin: tekdüze kübik (Fritsch-Carlson) eğimler
+  const dl = [];
+  for (let i = 0; i + 1 < n; i++) dl.push(obekCs[i + 1] - obekCs[i]);
+  obekM = obekCs.map((_, i) => {
+    if (n < 2) return 0;
+    if (i === 0) return dl[0];
+    if (i === n - 1) return dl[n - 2];
+    const a = dl[i - 1], b = dl[i];
+    return (a <= 0 || b <= 0) ? 0 : 2 * a * b / (a + b);
+  });
   obekGeoW = sahne.clientWidth; obekGeoHazir = true;
 }
+// x: kesirli öbek sırası (3.4 = 4. öbekten 5.'ye %40 yol) -> yumuşak satır konumu
+function obekCAt(x){
+  const n = obekCs.length; if (!n) return 0;
+  if (x <= 0) return obekCs[0];
+  if (x >= n - 1) return obekCs[n - 1];
+  const i = Math.floor(x), t = x - i;
+  const t2 = t * t, t3 = t2 * t;
+  return (2*t3 - 3*t2 + 1) * obekCs[i] + (t3 - 2*t2 + t) * obekM[i] + (-2*t3 + 3*t2) * obekCs[i + 1] + (t3 - t2) * obekM[i + 1];
+}
 function obekY(c){
+  // satır merkezleri c = k + 0.5'te: satırın ortasındaki öbek tam okuma çizgisine gelir
+  c -= 0.5;
   const L = obekSatirY.length; if (!L) return 0;
   const k = Math.min(L - 1, Math.max(0, Math.floor(c))), f = Math.min(1, Math.max(0, c - k));
   const y0 = obekSatirY[k], y1 = k + 1 < L ? obekSatirY[k + 1] : y0;
@@ -1733,14 +1754,39 @@ function obekKaydir(c){
   const ty = Math.min(0, sahne.clientHeight / 2 - obekY(c));
   ic.style.transform = 'translate3d(0,' + ty.toFixed(2) + 'px,0)';
 }
-function obekKare(){
-  if (!aktif || secili !== 'obek' || !ctx) { obekRafId = 0; return; }
+// Ses saati (ctx.currentTime) Android'de ses bloğu başına 10-40 ms'lik basamaklarla ilerler;
+// her karede doğrudan okunursa metin bir kare durur, sonraki karede iki kat atlar.
+// Kare zamanıyla (rAF) ilerleyen, ses saatine yavaşça yaklaşan pürüzsüz saat:
+let obekSaatP = -1, obekSaatA = 0;
+function obekSaat(t){
+  const a = ctx.currentTime;
+  if (obekSaatP < 0 || !(t > obekSaatP)) { obekSaatP = t; obekSaatA = a; return a; }
+  let s = obekSaatA + (t - obekSaatP) / 1000;
+  const fark = a - s;
+  if (Math.abs(fark) > 0.12) s = a;     // büyük kopukluk (arka plan, duraklatma): hemen eşitle
+  else s += fark * 0.04;                // küçük farkı yavaşça kapat
+  obekSaatP = t; obekSaatA = s;
+  return s;
+}
+function obekKare(t){
+  if (!aktif || secili !== 'obek' || !ctx) { obekRafId = 0; obekSaatP = -1; return; }
+  if (!(t > 0)) t = performance.now();
   const sahne = el('sahne');
   if (obekGeoHazir && sahne.clientWidth !== obekGeoW) obekGeoKur();
-  if (!mDur && obekGeoHazir && obekIdx > 0 && obekIdx <= obekCs.length) {
-    const i = obekIdx - 1, c0 = obekCs[i], c1 = i + 1 < obekCs.length ? obekCs[i + 1] : c0;
-    const u = Math.min(1, Math.max(0, (ctx.currentTime - obekVT) / Math.max(0.05, mAralik)));
-    obekKaydir(c0 + (c1 - c0) * u);
+  if (mDur) obekSaatP = -1;
+  else if (obekGeoHazir && obekIdx > 0 && obekIdx <= obekCs.length) {
+    // kesirli sıra = yanan öbek + vuruştan beri geçen oran; tek bir zaman çizgisi olduğundan
+    // vuruş geç işlense de (setTimeout gecikmesi) konum kesintisiz sürer.
+    // Sonraki vuruş gelecekse hafif ileri akabilir; aşama sonunda yanan öbeğin sonunda bekler.
+    // (vuruş anındaki aralık/bitiş: yeni aşama başlarken mAralik/mBitis ilk vuruştan önce değişir)
+    const aralik = Math.max(0.05, obekAr);
+    const sonraki = obekVT + aralik < obekBitis - 0.001;
+    const u = Math.min(sonraki ? 1.5 : 1, Math.max(-0.5, (obekSaat(t) - obekVT) / aralik));
+    // -0.5: yanan öbek ekran ortasına vuruş ortasında gelir (okuma çizgisi ile vurgu birlikte)
+    let x = Math.max(0, obekIdx - 1 + u - 0.5);
+    if (x < obekSonX) x = obekSonX;     // asla geri gitme
+    obekSonX = x;
+    obekKaydir(obekCAt(x));
   }
   obekRafId = requestAnimationFrame(obekKare);
 }
@@ -1757,6 +1803,7 @@ function vurus(sayac){
     s.classList.add('on'); obekOnceki = obekIdx;
     if (!obekGeoHazir) obekGeoKur();
     obekVT = mHedef || (ctx ? ctx.currentTime : 0);
+    obekAr = mAralik; obekBitis = mBitis;
     if (!obekRafId) obekRafId = requestAnimationFrame(obekKare);
     const ilk = obekIdx === 0;
     obekIdx++;
@@ -1859,6 +1906,7 @@ function devamEt(){
   if (!mDur) return;
   const d = ctx.currentTime - mDurT;
   mBas += d; mBitis += d;
+  obekVT += d; obekBitis += d; // öbek okuma: duraklatma süresi kadar kaydır, devamda metin sıçramasın
   mDur = false;
   butonlariGuncelle();
 }
@@ -2122,11 +2170,15 @@ function kmYukle(){
   kap.appendChild(ic);
   kmToplam = kmSpans.length;
   kmKelime = 0;
+  kmGecis = null; kmGecisIste = null;
   kmHak = KM_GERI_HAK;
   kmHakYaz();
   kmHesapla();
   kmKonumla();
 }
+// Akıcılık (7 Aralık 2026): düzen (offsetTop, clientHeight) yalnız metin yüklenince / ekran boyutu değişince okunur,
+// her karede yalnız transform yazılır. "3 sn geri" ani sıçrama yerine 0,6 sn'de yumuşak kayar.
+let kmKapH = 0, kmPx = 0, kmT = 0, kmGecis = null, kmGecisIste = null;
 function kmHesapla(){
   kmSatirlar = [];
   let son = -1;
@@ -2134,22 +2186,38 @@ function kmHesapla(){
     const t = s.offsetTop;
     if (t !== son) { kmSatirlar.push({i, y:t}); son = t; }
   });
+  kmKapH = el('km-metin').clientHeight;
+  if (!kmSatirlar.length) return;
+  // Sabit piksel hızı: kelime başına ortalama piksel, tüm metin boyunca aynı
+  const ilk = kmSatirlar[0], sonS = kmSatirlar[kmSatirlar.length - 1];
+  if (sonS.i > ilk.i) kmPx = (sonS.y - ilk.y) / (sonS.i - ilk.i);
+  else kmPx = 30 / Math.max(1, kmToplam);
+  // bitiş: son satır okuma hizasından (üstten %30) ekranın en üstüne çıkana kadar devam (7 Aralık 2026)
+  kmSonK = Math.max(kmToplam, ilk.i + (sonS.y - ilk.y + kmKapH * 0.3) / Math.max(0.01, kmPx));
+}
+// ani konum değişiminde (3 sn geri) eski konumdan yeniye yumuşak geçiş: başta ve sonda yavaş
+function gecisOfs(g, t){
+  if (!g) return 0;
+  const p = (t - g.bas) / 600;
+  if (p >= 1 || p < 0) return 0;
+  return g.ofs * (1 - p * p * (3 - 2 * p));
 }
 function kmKonumla(){
   const ic = el('km-ic');
   if (!ic || !kmSatirlar.length) return;
-  // Sabit piksel hızı: kelime başına ortalama piksel, tüm metin boyunca aynı
-  const ilk = kmSatirlar[0], son = kmSatirlar[kmSatirlar.length - 1];
-  let px = 0;
-  if (son.i > ilk.i) px = (son.y - ilk.y) / (son.i - ilk.i);
-  else px = 30 / Math.max(1, kmToplam);
-  const y = ilk.y + (kmKelime - ilk.i) * px;
-  const kapH = el('km-metin').clientHeight;
-  // bitiş: son satır okuma hizasından (üstten %30) ekranın en üstüne çıkana kadar devam (7 Aralık 2026)
-  kmSonK = Math.max(kmToplam, ilk.i + (son.y - ilk.y + kapH * 0.3) / Math.max(0.01, px));
-  ic.style.transform = 'translate3d(0,' + (kapH * 0.3 - y).toFixed(2) + 'px,0)';
+  const ilk = kmSatirlar[0];
+  const y = ilk.y + (kmKelime - ilk.i) * kmPx;
+  const hedef = kmKapH * 0.3 - y;
+  const t = performance.now();
+  if (kmGecisIste !== null) { kmGecis = { bas: t, ofs: kmGecisIste - hedef }; kmGecisIste = null; }
+  const ofs = gecisOfs(kmGecis, t);
+  if (!ofs) kmGecis = null;
+  kmT = hedef + ofs;
+  ic.style.transform = 'translate3d(0,' + kmT.toFixed(2) + 'px,0)';
 }
-window.addEventListener('resize', () => { if (kmSpans.length) { kmHesapla(); kmKonumla(); } });
+function kmYenidenOlc(){ if (kmSpans.length && el('km-ic')) { kmHesapla(); kmGecis = null; kmKonumla(); } }
+window.addEventListener('resize', kmYenidenOlc);
+if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { kmYenidenOlc(); if (typeof bgYenidenOlc === 'function') bgYenidenOlc(); });
 
 function kmButonlar(){
   el('km-dur').classList.toggle('hidden', kmDur);
@@ -2193,10 +2261,13 @@ function kmGeriSay(n){
   s.textContent = n;
   kmTimer = setTimeout(() => kmGeriSay(n - 1), 1000);
 }
+// dt sınırı 0,25 sn: yavaş cihazda uzun karelerde hız kaybı olmasın; sekmeden dönüşte büyük sıçrama da olmasın
+const KARE_DT_SINIR = 0.25;
 function kmKare(t){
   if (!kmAktif) return;
-  if (!kmDur) {
-    const dt = Math.min(0.1, Math.max(0, (t - kmSon) / 1000));
+  if (kmDur) { if (kmGecis) kmKonumla(); }
+  else {
+    const dt = Math.min(KARE_DT_SINIR, Math.max(0, (t - kmSon) / 1000));
     kmKelime += dt * kmWpm / 60;
     kmGecen += dt;
     if (kmMod === 'sureli' && kmGecen >= hizAyar(KM_AYAR[mod], rtSinifZorunlu() ? sinif : kmSinif, 30, 70).sure) return kmBitir('Süre bitti. Eline sağlık!');
@@ -2225,6 +2296,7 @@ el('km-geri-al').onclick = () => {
   if (kmHak <= 0) return;
   kmHak--;
   kmHakYaz();
+  kmGecisIste = kmT;
   kmKelime = Math.max(0, kmKelime - kmWpm / 60 * 3);
   kmKonumla();
   kmDurumYaz();
@@ -2340,56 +2412,74 @@ function bgYukle(){
   bgToplamKelime = bgParcalar.reduce((a, b) => a + b.n, 0);
   bgIdx = 0; bgGecenOb = 0; bgOkunan = 0;
   bgHak = BG_HAK; bgHakYaz();
-  bgSatirlar = [];
+  bgSatirlar = []; bgKapH = 0; bgOnEl = null;
   bgYIlk = true;
   bgGoster();
 }
 function bgSure(i){ return bgParcalar[i].n * 60 / bgWpm; }
-let bgSatirlar = [], bgSatirGen = 0;
+// Akıcılık (7 Aralık 2026): eski üstel yumuşatma (700 ms) kaydırmayı vurgunun ~0,7 sn gerisinde bırakıyordu,
+// kısa satırlarda/paragraf aralarında da hız sıçrıyordu. Şimdi: her satırın ORTASI okunurken o satır okuma hizasında;
+// arada kelime ilerlemesine göre dogrusal; bunun üstüne ileri-geri simetrik (gecikmesiz) üçgen ortalama ile hız yumuşatılır.
+// Düzen yalnız metin yüklenince / ekran boyutu değişince okunur.
+let bgSatirlar = [], bgNokW = [], bgNokC = [], bgPencere = 4, bgKapH = 0, bgOnEl = null;
 function bgSatirHesapla(){
   bgSatirlar = [];
-  let sonTop = null;
+  let sonTop = null, w = 0;
   bgParcalar.forEach((p, i) => {
     const t = Math.round(p.el.offsetTop);
     if (sonTop === null || Math.abs(t - sonTop) > 3) {
-      bgSatirlar.push({a: i, c: p.el.offsetTop + p.el.offsetHeight / 2});
+      bgSatirlar.push({a: i, w: w, c: p.el.offsetTop + p.el.offsetHeight / 2});
       sonTop = t;
     }
     p.satir = bgSatirlar.length - 1;
+    p.w0 = w;
+    w += p.n;
   });
-  bgSatirGen = el('bg-metin').clientWidth;
+  bgNokW = []; bgNokC = [];
+  bgSatirlar.forEach((s, k) => {
+    const sonW = k + 1 < bgSatirlar.length ? bgSatirlar[k + 1].w : w;
+    bgNokW.push((s.w + sonW) / 2); bgNokC.push(s.c);
+  });
+  bgPencere = 2 * Math.max(1, w / Math.max(1, bgSatirlar.length)); // yumuşatma penceresi: 2 ortalama satır (kelime)
+  bgKapH = el('bg-metin').clientHeight;
 }
-let bgY = 0, bgYIlk = true, bgYSon = 0;
+function bgCw(w){ // kelime konumu -> okuma hizasına gelecek y (satır ortaları arasında dogrusal)
+  const n = bgNokW.length;
+  if (!n) return 0;
+  if (w <= bgNokW[0]) return bgNokC[0];
+  if (w >= bgNokW[n - 1]) return bgNokC[n - 1];
+  let a = 0, b = n - 1;
+  while (b - a > 1) { const m = (a + b) >> 1; if (bgNokW[m] <= w) a = m; else b = m; }
+  return bgNokC[a] + (bgNokC[b] - bgNokC[a]) * (w - bgNokW[a]) / Math.max(1e-9, bgNokW[b] - bgNokW[a]);
+}
+let bgY = 0, bgYIlk = true, bgGecis = null, bgGecisIste = null;
 function bgKaydir(snap){
   const ic = el('bg-ic');
   if (!ic || !bgParcalar.length) return;
-  if (!bgSatirlar.length || bgSatirGen !== el('bg-metin').clientWidth) bgSatirHesapla();
+  if (!bgSatirlar.length) bgSatirHesapla();
   const i = Math.min(bgIdx, bgParcalar.length - 1);
-  const sure = bgSure(i);
-  const frac = Math.min(1, Math.max(0, bgGecenOb / sure));
-  const k = bgParcalar[i].satir;
-  const bas = bgSatirlar[k];
-  const son = bgSatirlar[k + 1];
-  const bitis = son ? son.a : bgParcalar.length;
-  // satır içi ilerleme KELİME sayısına göre (süre ile orantılı)
-  let toplam = 0, once = 0;
-  for (let j = bas.a; j < bitis; j++) {
-    toplam += bgParcalar[j].n;
-    if (j < i) once += bgParcalar[j].n;
-  }
-  const f = (once + frac * bgParcalar[i].n) / Math.max(1, toplam);
-  const sonC = son ? son.c : bas.c + (k > 0 ? bas.c - bgSatirlar[k - 1].c : 0);
-  const c = bas.c + (sonC - bas.c) * f;
-  const hedef = el('bg-metin').clientHeight * 0.3 - c;
+  const frac = Math.min(1, Math.max(0, bgGecenOb / bgSure(i)));
+  const w = bgParcalar[i].w0 + frac * bgParcalar[i].n;
+  let top = 0, ag = 0;
+  for (let j = -8; j <= 8; j++) { const q = 9 - Math.abs(j); top += q * bgCw(w + j / 8 * bgPencere); ag += q; }
+  const hedef = bgKapH * 0.3 - top / ag;
   const t = performance.now();
-  const dt = Math.min(64, t - bgYSon);
-  bgYSon = t;
-  if (snap || bgYIlk) { bgY = hedef; bgYIlk = false; }
-  else bgY += (hedef - bgY) * (1 - Math.exp(-dt / 700));
+  if (snap || bgYIlk) { bgGecis = null; bgGecisIste = null; bgYIlk = false; }
+  if (bgGecisIste !== null) { bgGecis = { bas: t, ofs: bgGecisIste - hedef }; bgGecisIste = null; }
+  const ofs = gecisOfs(bgGecis, t);
+  if (!ofs) bgGecis = null;
+  bgY = hedef + ofs;
   ic.style.transform = 'translate3d(0,' + bgY.toFixed(2) + 'px,0)';
 }
+function bgYenidenOlc(){ if (bgParcalar.length && el('bg-ic')) { bgSatirHesapla(); bgKaydir(true); } }
+window.addEventListener('resize', bgYenidenOlc);
 function bgGoster(){
-  bgParcalar.forEach((p, i) => p.el.classList.toggle('on', i === bgIdx));
+  const yeni = bgParcalar[bgIdx] ? bgParcalar[bgIdx].el : null;
+  if (bgOnEl !== yeni) {
+    if (bgOnEl) bgOnEl.classList.remove('on');
+    if (yeni) yeni.classList.add('on');
+    bgOnEl = yeni;
+  }
   bgKaydir();
 }
 function bgDurumYaz(){
@@ -2428,8 +2518,9 @@ function bgGeriSay(n){
 }
 function bgKare(t){
   if (!bgAktif) return;
-  if (!bgDur) {
-    const dt = Math.min(0.1, Math.max(0, (t - bgSon) / 1000));
+  if (bgDur) { if (bgGecis) bgKaydir(); }
+  else {
+    const dt = Math.min(KARE_DT_SINIR, Math.max(0, (t - bgSon) / 1000));
     bgGecen += dt;
     bgGecenOb += dt;
     if (bgMod === 'sureli' && bgGecen >= hizAyar(BG_AYAR[mod], rtSinifZorunlu() ? sinif : bgSinif, 25, 60).sure) return bgBitir('Süre bitti. Eline sağlık!');
@@ -2456,6 +2547,7 @@ el('bg-arti').onclick = () => { if (rtHizKilitli()) return; bgWpm = Math.min(hiz
 el('bg-geri-al').onclick = () => {
   if (bgHak <= 0 || !bgParcalar.length) return;
   bgHak--; bgHakYaz();
+  bgGecisIste = bgY;
   // yaklaşık 3 saniyelik öbek geri git
   let kalan = 3;
   while (bgIdx > 0 && kalan > 0) {
@@ -2491,6 +2583,8 @@ const PD_AYAR = {
 let pdWpm = 200, pdAktif = false, pdDur = false, pdRaf = null, pdTimer = null, pdSon = 0;
 let pdKelime = 0, pdToplam = 0, pdUst = 0, pdAlt = 0, pdSatirTop = [], pdHak = 3, pdIcH = 0;
 let pdSonYazi = '';
+// satır düzeni: her satırın ilk kelime sırası (i) ve üst kenarı (top); kapH önbellek; geri alma geçişi
+let pdSatirlar = [], pdKapH = 0, pdGecis = null, pdYGos = 0, pdKayGos = 0;
 
 function pdArayuzKur(){
   const a = hizAyar(PD_AYAR[mod], sinif, 25, 60);
@@ -2539,32 +2633,72 @@ function pdYukle(){
   ic.appendChild(perde);
   alan.appendChild(ic);
   pdToplam = spans.length;
-  // Ölçü: metnin üst ve alt sınırı, satır başlangıçları
-  pdSatirTop = [];
-  let son = -1;
-  spans.forEach(s => {
-    if (s.offsetTop !== son) { pdSatirTop.push(s.offsetTop); son = s.offsetTop; }
-  });
-  const sonSpan = spans[spans.length - 1];
-  pdUst = spans[0].offsetTop;
-  pdAlt = sonSpan.offsetTop + sonSpan.offsetHeight;
-  pdIcH = ic.scrollHeight;
-  perde.style.height = pdIcH + 'px';
-  pdKelime = 0;
+  pdOlc();
+  pdKelime = 0; pdGecis = null;
   pdHak = hizAyar(PD_AYAR[mod], sinif, 25, 60).hak;
   pdHakYaz();
   el('pd-kaynak').textContent = m.kaynak
     ? 'Kaynak: ' + (m.yazar ? m.yazar + ' · ' : '') + m.kaynak + ' · ' + m.lisans : '';
   pdKonumla();
 }
-function pdY(){ return pdUst + (pdKelime / pdToplam) * (pdAlt - pdUst); }
-function pdKonumla(){
-  const y = pdY();
-  el('pd-perde').style.transform = 'scaleY(' + Math.min(1, y / pdIcH).toFixed(5) + ')';
-  const kapH = el('pd-sayfa').clientHeight;
-  const kay = Math.max(0, y - kapH * 0.35);
-  el('pd-ic').style.transform = 'translate3d(0,' + (-kay).toFixed(2) + 'px,0)';
+// Ölçü (yüklemede, döndürmede, yazı tipi gelince): satırlar, metnin alt sınırı, kutu yüksekliği.
+// Kare döngüsünde layout okunmaz.
+function pdOlc(){
+  const ic = el('pd-ic'), perde = el('pd-perde');
+  if (!ic || !perde) return;
+  const spans = ic.querySelectorAll('p span');
+  if (!spans.length) return;
+  perde.style.height = '0px';
+  pdSatirlar = []; pdSatirTop = [];
+  let son = null;
+  spans.forEach((sp, i) => {
+    const t = sp.offsetTop;
+    if (t !== son) { pdSatirlar.push({ i, top: t }); pdSatirTop.push(t); son = t; }
+  });
+  const sonSpan = spans[spans.length - 1];
+  pdUst = pdSatirlar[0].top;
+  pdAlt = Math.max(pdUst + 1, sonSpan.offsetTop + sonSpan.offsetHeight);
+  pdIcH = Math.max(ic.scrollHeight, pdAlt + 1);
+  pdKapH = el('pd-sayfa').clientHeight;
+  perde.style.height = pdIcH + 'px';
 }
+function pdSatirNo(k){
+  let a = 0, b = pdSatirlar.length - 1;
+  while (a < b) { const m = (a + b + 1) >> 1; if (pdSatirlar[m].i <= k) a = m; else b = m - 1; }
+  return a;
+}
+// Perde kenarı satıra bağlı: okunan satırın kelimeleri bitene kadar o satırın üstünden
+// bir sonraki satırın üstüne (son satırda metnin altına) doğru ilerler. (7 Aralık 2026)
+function pdY(){
+  if (!pdSatirlar.length) return 0;
+  const k = Math.max(0, Math.min(pdToplam, pdKelime));
+  const n = pdSatirNo(k), L = pdSatirlar[n], S = pdSatirlar[n + 1];
+  const bitI = S ? S.i : pdToplam, bitY = S ? S.top : pdAlt;
+  return L.top + (bitY - L.top) * Math.min(1, (k - L.i) / Math.max(1, bitI - L.i));
+}
+function pdKonumla(){
+  const ic = el('pd-ic'), perde = el('pd-perde');
+  if (!ic || !perde) return;
+  const t = performance.now();
+  const ofs = gecisOfs(pdGecis, t);
+  const ofsK = pdGecis ? gecisOfs({ bas: pdGecis.bas, ofs: pdGecis.ofsK }, t) : 0;
+  if (!ofs && !ofsK) pdGecis = null;
+  const y = pdY() + ofs;
+  pdYGos = y;
+  // perde kaydırılır (ölçeklenmez): kenar keskin, yeniden boyama yok
+  perde.style.transform = 'translate3d(0,' + (Math.min(pdIcH, y) - pdIcH).toFixed(2) + 'px,0)';
+  // Metin sabit hızla kayar (satır uzunluğuna göre hızlanıp yavaşlamaz); perde kenarı ekranda
+  // okuma hizasının (%35) çevresinde kalır, uzaklaşırsa kaydırma onu ekranın %5–%65'inde tutar.
+  const dogrusal = pdUst + (Math.min(pdToplam, pdKelime) / Math.max(1, pdToplam)) * (pdAlt - pdUst);
+  let kay = dogrusal - pdKapH * 0.35;
+  kay = Math.min(Math.max(kay, y - pdKapH * 0.65), y - pdKapH * 0.05);
+  kay = Math.max(0, kay + ofsK);
+  pdKayGos = kay;
+  ic.style.transform = 'translate3d(0,' + (-kay).toFixed(2) + 'px,0)';
+}
+function pdYenidenOlc(){ if (pdAktif && el('pd-ic')) { pdOlc(); pdGecis = null; pdKonumla(); } }
+window.addEventListener('resize', pdYenidenOlc);
+if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', pdYenidenOlc);
 function pdDurumYaz(){
   const y = '%' + Math.min(100, Math.round(pdKelime / pdToplam * 100));
   if (y !== pdSonYazi) { pdSonYazi = y; el('pd-kalan').textContent = y; }
@@ -2595,8 +2729,9 @@ function pdGeriSay(n){
 }
 function pdKare(t){
   if (!pdAktif) return;
-  if (!pdDur) {
-    const dt = Math.min(0.1, Math.max(0, (t - pdSon) / 1000));
+  if (pdDur) { if (pdGecis) pdKonumla(); }
+  else {
+    const dt = Math.min(KARE_DT_SINIR, Math.max(0, (t - pdSon) / 1000));
     pdKelime += dt * pdWpm / 60;
     if (pdKelime >= pdToplam) {
       pdKelime = pdToplam;
@@ -2615,15 +2750,16 @@ el('pd-eksi').onclick = () => { if (rtHizKilitli()) return; pdWpm = Math.max(hiz
 el('pd-arti').onclick = () => { if (rtHizKilitli()) return; pdWpm = Math.min(hizAyar(PD_AYAR[mod], sinif, 25, 60).max, pdWpm + hizAyar(PD_AYAR[mod], sinif, 25, 60).adim); pdWpmYaz(); };
 el('pd-geri-al').onclick = () => {
   if (pdHak <= 0 || !pdToplam) return;
-  const y = pdY();
-  // Bir üstteki satırın başına çık
-  let hedef = pdUst;
-  for (let i = 0; i < pdSatirTop.length; i++) {
-    if (pdSatirTop[i] < y - 2) hedef = pdSatirTop[i]; else break;
-  }
-  if (y - hedef < 1) return;
+  const k = Math.min(pdToplam, pdKelime);
+  // Bulunulan satırın başına; satırın en başındaysa bir üstteki satırın başına çık
+  let n = pdSatirNo(k);
+  if (k - pdSatirlar[n].i < 0.25) n--;
+  if (n < 0) return;
   pdHak--; pdHakYaz();
-  pdKelime = ((hedef - pdUst) / Math.max(1, pdAlt - pdUst)) * pdToplam;
+  const eskiY = pdYGos, eskiKay = pdKayGos;
+  pdKelime = pdSatirlar[n].i;
+  pdGecis = null; pdKonumla();
+  pdGecis = { bas: performance.now(), ofs: eskiY - pdYGos, ofsK: eskiKay - pdKayGos };
   pdKonumla(); pdDurumYaz();
 };
 function pdBitir(mesaj){
