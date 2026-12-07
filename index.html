@@ -3274,7 +3274,7 @@ const DG_SEVIYE = (() => {
     s('y1', Y, 'Isınma', 2, 2, 3, 'farkli'), s('y2', Y, 'Isınma', 2, 3, 3, 'farkli'), s('y3', Y, 'Isınma', 3, 3, 3, 'farkli'),
     s('y4', Y, 'Orta', 3, 3, 2, 'ayni'), s('y5', Y, 'Orta', 3, 3, 1.5, 'ayni'), s('y6', Y, 'Orta', 3, 3, 1, 'benzer'),
     s('y7', Y, 'Zor', 3, 4, 1.5, 'ayni'), s('y8', Y, 'Zor', 3, 4, 1, 'benzer', 2), s('y9', Y, 'Zor', 4, 4, 1.5, 'ayni', 2),
-    s('y10', Y, 'Usta', 4, 4, 1, 'benzer', 2), s('y11', Y, 'Usta', 4, 4, 0.5, 'benzer', 3), s('y12', Y, 'Usta', 4, 4, 1, 'yer'),
+    s('y10', Y, 'Usta', 4, 4, 1, 'benzer', 2), s('y10b', Y, 'Usta', 4, 4, 0.75, 'benzer', 2), s('y11', Y, 'Usta', 4, 4, 0.5, 'benzer', 3), s('y12', Y, 'Usta', 4, 4, 1, 'yer'),
     s('c1', C, 'Isınma', 2, 2, 4, 'farkli'), s('c2', C, 'Isınma', 2, 2, 3, 'farkli'),
     s('c3', C, 'Orta', 2, 3, 3, 'farkli'), s('c4', C, 'Orta', 2, 3, 2, 'ayni'), s('c5', C, 'Orta', 3, 3, 3, 'farkli'),
     s('c6', C, 'Zor', 3, 3, 2, 'ayni'), s('c7', C, 'Zor', 3, 3, 1.5, 'ayni')
@@ -3287,7 +3287,7 @@ function dgUygun(){ return DG_SEVIYE.filter(s => s.kim.includes(mod)); }
 function dgSureYaz(v){ return String(v).replace('.', ',') + ' sn'; }
 function dgSure(sv){
   const v = parseFloat(lsOku('dg-sure-' + mod + '-' + sv.id));
-  return (isFinite(v) && v >= 0.5 && v <= 5 ? v : sv.sure) * rtGzCarpan('dg');
+  return (!(mod !== 'cocuk' && rtHizKilitli()) && isFinite(v) && v >= 0.5 && v <= 5 ? v : sv.sure) * rtGzCarpan('dg');
 }
 function dgTanim(sv){
   const t = {
@@ -3602,8 +3602,8 @@ const YK_SEVIYE = (() => {
   const L = [
     s('y1', Y, 'Isınma', 1, 1.5, 'orta'), s('y2', Y, 'Isınma', 1, 1, 'orta'),
     s('y3', Y, 'Orta', 1, 1, 'dokuz'), s('y4', Y, 'Orta', 1, 0.7, 'dokuz'), s('y5', Y, 'Orta', 2, 1.5, 'satir'),
-    s('y6', Y, 'Zor', 2, 1, 'kose'), s('y7', Y, 'Zor', 3, 1.5, 'kose'), s('y8', Y, 'Zor', 3, 1, 'kose'),
-    s('y9', Y, 'Usta', 3, 0.7, 'kose', true), s('y10', Y, 'Usta', 3, 0.5, 'kose', true),
+    s('y6', Y, 'Zor', 2, 1, 'kose'), s('y7', Y, 'Zor', 3, 1.5, 'kose'), s('y8', Y, 'Zor', 3, 1, 'kose'), s('y8b', Y, 'Zor', 3, 1, 'kose', true),
+    s('y9', Y, 'Usta', 3, 0.7, 'kose', true), s('y10', Y, 'Usta', 3, 0.6, 'kose', true),
     s('c1', C, 'Isınma', 1, 1.5, 'orta'), s('c2', C, 'Isınma', 1, 1, 'orta'),
     s('c3', C, 'Orta', 1, 1, 'dokuz'), s('c4', C, 'Orta', 1, 0.7, 'dokuz'), s('c5', C, 'Orta', 2, 1.5, 'satir')
   ];
@@ -3614,7 +3614,7 @@ const YK_SEVIYE = (() => {
 function ykUygun(){ return YK_SEVIYE.filter(s => s.kim.includes(mod)); }
 function ykSure(sv){
   const v = parseFloat(lsOku('yk-sure-' + mod + '-' + sv.id));
-  return (isFinite(v) && v >= 0.3 && v <= 5 ? v : sv.sure) * rtGzCarpan('yk');
+  return (!(mod !== 'cocuk' && rtHizKilitli()) && isFinite(v) && v >= 0.3 && v <= 5 ? v : sv.sure) * rtGzCarpan('yk');
 }
 function ykSureYaz(v){ return String(Math.round(v * 10) / 10).replace('.', ',') + ' sn'; }
 function ykTanim(sv){
@@ -3894,9 +3894,9 @@ const SY_SEVIYE = (() => {
   const s = (id, kim, grup, adet, hane, sure, konum) => ({ id, kim, grup, ad: '', adet, hane, sure, konum });
   const L = [
     s('y1', Y, 'Isınma', 1, 2, 1, 'orta'), s('y2', Y, 'Isınma', 1, 3, 1, 'dokuz'),
-    s('y3', Y, 'Orta', 1, 3, 0.6, 'dokuz'), s('y4', Y, 'Orta', 1, 4, 0.6, 'dokuz'), s('y5', Y, 'Orta', 1, 5, 0.5, 'dokuz'),
-    s('y6', Y, 'Zor', 2, 2, 0.6, 'kose'), s('y7', Y, 'Zor', 2, 3, 0.5, 'kose'), s('y8', Y, 'Zor', 3, 2, 0.5, 'kose'),
-    s('y9', Y, 'Usta', 3, 3, 0.4, 'kose'), s('y10', Y, 'Usta', 1, 6, 0.3, 'dokuz'),
+    s('y3', Y, 'Orta', 1, 3, 0.6, 'dokuz'), s('y4', Y, 'Orta', 1, 4, 0.6, 'dokuz'), s('y5', Y, 'Orta', 1, 5, 0.5, 'dokuz'), s('y5b', Y, 'Orta', 1, 6, 0.5, 'dokuz'),
+    s('y6', Y, 'Zor', 2, 2, 0.6, 'kose'), s('y7', Y, 'Zor', 2, 3, 0.5, 'kose'), s('y8', Y, 'Zor', 3, 2, 0.5, 'kose'), s('y8b', Y, 'Zor', 3, 3, 0.5, 'kose'),
+    s('y10', Y, 'Usta', 1, 6, 0.3, 'dokuz'), s('y9', Y, 'Usta', 3, 3, 0.4, 'kose'),
     s('c1', C, 'Isınma', 1, 1, 1.5, 'orta'), s('c2', C, 'Isınma', 1, 2, 1.2, 'orta'),
     s('c3', C, 'Orta', 1, 2, 0.8, 'dokuz'), s('c4', C, 'Orta', 1, 3, 1, 'dokuz'), s('c5', C, 'Zor', 2, 2, 0.8, 'kose')
   ];
@@ -3907,7 +3907,7 @@ const SY_SEVIYE = (() => {
 function syUygun(){ return SY_SEVIYE.filter(s => s.kim.includes(mod)); }
 function sySure(sv){
   const v = parseFloat(lsOku('sy-sure-' + mod + '-' + sv.id));
-  return (isFinite(v) && v >= 0.1 && v <= 5 ? v : sv.sure) * rtGzCarpan('sy');
+  return (!(mod !== 'cocuk' && rtHizKilitli()) && isFinite(v) && v >= 0.1 && v <= 5 ? v : sv.sure) * rtGzCarpan('sy');
 }
 function sySureYaz(v){ return String(Math.round(v * 10) / 10).replace('.', ',') + ' sn'; }
 function syTanim(sv){
@@ -4179,7 +4179,7 @@ const GK_SEVIYE = (() => {
   const T = ['topla'], TC = ['topla', 'cikar'], TB = ['topla', 'buyuk'], TCB = ['topla', 'cikar', 'buyuk'];
   const L = [
     s('y1', Y, 'Isınma', 2, 1, 0.6, 0.25, T), s('y2', Y, 'Isınma', 2, 1, 0.5, 0.25, T),
-    s('y3', Y, 'Orta', 2, 1, 0.5, 0.35, T), s('y4', Y, 'Orta', 2, 2, 0.45, 0.35, TC), s('y5', Y, 'Orta', 2, 2, 0.4, 0.4, TC),
+    s('y3', Y, 'Orta', 2, 1, 0.5, 0.35, T), s('y3b', Y, 'Orta', 2, 1, 0.45, 0.35, TC), s('y4', Y, 'Orta', 2, 2, 0.45, 0.35, TC), s('y5', Y, 'Orta', 2, 2, 0.4, 0.4, TC),
     s('y6', Y, 'Zor', 3, 1, 0.4, 0.4, T), s('y7', Y, 'Usta', 2, 2, 0.3, 0.45, TCB), s('y8', Y, 'Usta', 3, 1, 0.25, 0.45, TB),
     s('c1', C, 'Isınma', 2, 1, 1, 0.2, T), s('c2', C, 'Isınma', 2, 1, 0.8, 0.3, T),
     s('c3', C, 'Orta', 2, 1, 0.7, 0.3, TB), s('c4', C, 'Orta', 2, 1, 0.6, 0.4, TB), s('c5', C, 'Zor', 3, 1, 0.5, 0.4, TB)
@@ -4191,7 +4191,7 @@ const GK_SEVIYE = (() => {
 function gkUygun(){ return GK_SEVIYE.filter(s => s.kim.includes(mod)); }
 function gkSure(sv){
   const v = parseFloat(lsOku('gk-sure-' + mod + '-' + sv.id));
-  return (isFinite(v) && v >= 0.1 && v <= 5 ? v : sv.sure) * rtGzCarpan('gk');
+  return (!(mod !== 'cocuk' && rtHizKilitli()) && isFinite(v) && v >= 0.1 && v <= 5 ? v : sv.sure) * rtGzCarpan('gk');
 }
 function gkSureYaz(v){ return String(Math.round(v * 100) / 100).replace('.', ',') + ' sn'; }
 function gkKuralYazi(k){ return { topla: 'topla', cikar: 'çıkar', buyuk: 'en büyüğü seç' }[k]; }
@@ -4852,7 +4852,7 @@ const NG_SEVIYE = (() => {
     s('y1', Y, 'Isınma', 1, 'harf', 2.5, 20, 6), s('y2', Y, 'Isınma', 1, 'kutu', 2.5, 20, 6),
     s('y3', Y, 'Orta', 1, 'harf', 1.8, 24, 7), s('y4', Y, 'Orta', 2, 'harf', 2.5, 24, 7), s('y5', Y, 'Orta', 2, 'kutu', 2.5, 24, 7),
     s('y6', Y, 'Zor', 2, 'harf', 2, 28, 8), s('y7', Y, 'Zor', 3, 'harf', 2.5, 28, 8), s('y8', Y, 'Zor', 3, 'kutu', 2.5, 28, 8),
-    s('y9', Y, 'Usta', 3, 'harf', 2, 32, 9), s('y10', Y, 'Usta', 4, 'harf', 2.5, 32, 9),
+    s('y9', Y, 'Usta', 3, 'harf', 2, 32, 9), s('y9b', Y, 'Usta', 3, 'harf', 1.6, 32, 9), s('y10', Y, 'Usta', 4, 'harf', 2.5, 32, 9),
     s('c1', C, 'Isınma', 1, 'harf', 3, 14, 4), s('c2', C, 'Isınma', 1, 'kutu', 3, 14, 4),
     s('c3', C, 'Orta', 1, 'harf', 2.5, 18, 5), s('c4', C, 'Orta', 1, 'kutu', 2.5, 18, 5), s('c5', C, 'Zor', 2, 'harf', 3.5, 18, 5)
   ];
@@ -4863,7 +4863,7 @@ const NG_SEVIYE = (() => {
 function ngUygun(){ return NG_SEVIYE.filter(s => s.kim.includes(mod)); }
 function ngSure(sv){
   const v = parseFloat(lsOku('ng-sure-' + mod + '-' + sv.id));
-  return (isFinite(v) && v >= 0.8 && v <= 6 ? v : sv.sure) * rtGzCarpan('ng');
+  return (!(mod !== 'cocuk' && rtHizKilitli()) && isFinite(v) && v >= 0.8 && v <= 6 ? v : sv.sure) * rtGzCarpan('ng');
 }
 function ngSureYaz(v){ return String(Math.round(v * 100) / 100).replace('.', ',') + ' sn'; }
 function ngTanim(sv){
@@ -5121,7 +5121,7 @@ function ttRenkler(sv){ return ['k', 'm', 's'].slice(0, sv.renk); }
 function ttTopSayisi(sv){ return sv.per * sv.renk; }
 function ttOku(ad, sv, vars){ const v = parseFloat(lsOku('tt-' + ad + '-' + mod + '-' + sv.id)); return isFinite(v) ? v : vars; }
 function ttSure(sv){ const v = ttOku('sure', sv, sv.sure); return v >= 1 && v <= 10 ? v : sv.sure; }
-function ttCarpan(sv){ const v = ttOku('hiz', sv, 1); return (v >= 0.5 && v <= 2 ? v : 1) / rtGzCarpan('tt'); }
+function ttCarpan(sv){ const v = ttOku('hiz', sv, 1); return (!(mod !== 'cocuk' && rtHizKilitli()) && v >= 0.5 && v <= 2 ? v : 1) / rtGzCarpan('tt'); }
 function ttSureYaz(v){ return String(Math.round(v * 10) / 10).replace('.', ',') + ' sn'; }
 function ttTanim(sv){
   const n = ttTopSayisi(sv);
@@ -5440,7 +5440,7 @@ const SR_SEVIYE = (() => {
   const L = [
     s('y1', Y, 'Isınma', 2, 4, 'farkli'), s('y2', Y, 'Isınma', 3, 4, 'farkli'), s('y3', Y, 'Isınma', 3, 3, 'farkli'),
     s('y4', Y, 'Orta', 4, 4, 'farkli'), s('y5', Y, 'Orta', 4, 3, 'ayni'), s('y6', Y, 'Orta', 4, 2, 'ayni', 1),
-    s('y7', Y, 'Zor', 5, 3, 'ayni', 1), s('y8', Y, 'Zor', 5, 2, 'benzer', 2), s('y9', Y, 'Zor', 6, 3, 'benzer', 2),
+    s('y7', Y, 'Zor', 5, 3, 'ayni', 1), s('y7b', Y, 'Zor', 5, 2.5, 'benzer', 1), s('y8', Y, 'Zor', 5, 2, 'benzer', 2), s('y9', Y, 'Zor', 6, 3, 'benzer', 2),
     s('y10', Y, 'Usta', 4, 2, 'ayni', 0, true), s('y11', Y, 'Usta', 4, 1.2, 'ayni', 0, false, true),
     s('c1', C, 'Isınma', 2, 5, 'farkli'), s('c2', C, 'Isınma', 3, 5, 'farkli'), s('c3', C, 'Isınma', 3, 4.5, 'farkli'),
     s('c4', C, 'Orta', 4, 5, 'farkli'), s('c5', C, 'Orta', 4, 4, 'ayni'), s('c6', C, 'Orta', 4, 3, 'ayni')
@@ -5452,7 +5452,7 @@ const SR_SEVIYE = (() => {
 function srUygun(){ return SR_SEVIYE.filter(s => s.kim.includes(mod)); }
 function srSure(sv){
   const v = parseFloat(lsOku('sr-sure-' + mod + '-' + sv.id));
-  return (isFinite(v) && v >= 0.5 && v <= 10 ? v : sv.sure) * rtGzCarpan('sr');
+  return (!(mod !== 'cocuk' && rtHizKilitli()) && isFinite(v) && v >= 0.5 && v <= 10 ? v : sv.sure) * rtGzCarpan('sr');
 }
 function srSureYaz(v){ return String(Math.round(v * 10) / 10).replace('.', ',') + ' sn'; }
 function srTanim(sv){
@@ -5801,9 +5801,11 @@ const HV_SEVIYE = (() => {
   const L = [
     s('y1', Y, 'Isınma', 3, 3, ['arti'], 'farkli', null, 6), s('y2', Y, 'Isınma', 3, 3, ['arti'], 'benzer', null, 6), s('y3', Y, 'Isınma', 3, 3, ['arti'], 'bd', null, 5),
     s('y4', Y, 'Orta', 3, 3, ['arti'], 'bdpq', null, 5), s('y5', Y, 'Orta', 3, 3, ['kose'], 'bdpq', null, 4), s('y6', Y, 'Orta', 3, 3, ['arti'], 'bdpq', null, 3, false),
+    s('y6b', Y, 'Zor', 3, 3, ['arti'], 'bdpq', 4, 4, false),
     s('y7', Y, 'Zor', 3, 3, ['arti', 'kose'], 'bdpq', 3, 3, false),
     s('y8', Y, 'Zor', 3, 3, ['arti', 'kose'], 'bdpq', 3, 4, false, { kalabalik: true }),
     s('y9', Y, 'Zor', 3, 3, ['arti'], 'bdpq', 3, 4, false, { renk: true }),
+    s('y9b', Y, 'Usta', 3, 3, ['arti'], 'bdpq', 2.5, 4, false, { renk: true, kalabalik: true }),
     s('y10', Y, 'Usta', 3, 3, ['arti'], 'bdpq', 2, 3.5, false, { renk: true, ters: true, kalabalik: true }),
     s('c1', C, 'Isınma', 3, 3, ['arti'], 'farkli', null, 10), s('c2', C, 'Isınma', 3, 3, ['arti'], 'bd', null, 9), s('c3', C, 'Isınma', 3, 3, ['arti'], 'bdpq', null, 8),
     s('c4', C, 'Orta', 3, 3, ['kose'], 'bdpq', null, 7), s('c5', C, 'Orta', 3, 3, ['arti'], 'bdpq', 5, 5, false),
@@ -5822,11 +5824,11 @@ function hvUygun(){
 function hvGor(sv){
   if (sv.gor == null) return null;
   const v = parseFloat(lsOku('hv-sure-' + mod + '-' + sv.id));
-  return (isFinite(v) && v >= 0.5 && v <= 10 ? v : sv.gor) * rtGzCarpan('hv');
+  return (!(mod !== 'cocuk' && rtHizKilitli()) && isFinite(v) && v >= 0.5 && v <= 10 ? v : sv.gor) * rtGzCarpan('hv');
 }
 function hvCevap(sv){
   const v = parseFloat(lsOku('hv-cevap-' + mod + '-' + sv.id));
-  return (isFinite(v) && v >= 1 && v <= 20 ? v : sv.cevap) * rtGzCarpan('hv');
+  return (!(mod !== 'cocuk' && rtHizKilitli()) && isFinite(v) && v >= 1 && v <= 20 ? v : sv.cevap) * rtGzCarpan('hv');
 }
 function hvSureYaz(v){ return String(Math.round(v * 10) / 10).replace('.', ',') + ' sn'; }
 function hvHarfAd(h){ return { farkli: 'çok farklı harfler', benzer: 'benzer harfler (n-m, ı-i-l…)', bd: 'b ve d', bdpq: 'b-d-p-q', karisik: 'harf ve sayılar karışık' }[h]; }
@@ -6656,23 +6658,30 @@ function rtMetDurum(){
 // ---- Yetişkin: hız girilen gün başına artar (RT_GH_ADIM; takvim değil, 7 Aralık 2026). rtGunZordu artık çağrılmıyor.
 const RT_GH = {
   met: { tavan:250, taban:60,  ilk:() => [120, 150, 180][Math.min(2, rtIdx('met'))] },
-  ob:  { tavan:180, taban:40,  ilk:() => [60, 90, 120, 150, 180][Math.min(4, rtIdx('ob'))] },
-  km:  { tavan:400, taban:100, ilk:() => 200 + rtIdx('km') * 25 },
-  bg:  { tavan:400, taban:100, ilk:() => 200 + rtIdx('bg') * 25 },
-  pd:  { tavan:300, taban:100, ilk:() => 150 + rtIdx('pd') * 25 }
+  ob:  { tavan:150, taban:40,  ilk:() => [60, 90, 120, 150, 180][Math.min(4, rtIdx('ob'))] },
+  km:  { tavan:350, taban:100, ilk:() => 200 + rtIdx('km') * 25 },
+  bg:  { tavan:350, taban:100, ilk:() => 200 + rtIdx('bg') * 25 },
+  pd:  { tavan:270, taban:100, ilk:() => 150 + rtIdx('pd') * 25 }
 };
 function rtGunVar(id){ return mod !== 'cocuk' && !!RT_GH[id]; }
 // 7 Aralık 2026: artış takvime değil GİRİLEN GÜNE bağlı. Rutinde en az 2 adım bitirilen her gün sayaç +1;
 // artış ertesi girişte görünür (gün içinde hız değişmez). Girilmeyen günler hiçbir şeyi değiştirmez.
-const RT_GH_ADIM = { met:1, ob:1, km:2, bg:2, pd:1 };
+const RT_GH_ADIM = { met:1, ob:0.75, km:1, bg:1, pd:0.8 };   // 3 danışman planı (7 Aralık 2026)
+const RT_GH_ADIM2 = { met:1, ob:1, km:2, bg:2, pd:1 };       // sürüm 93-94 değerleri (yalnız geçiş için)
 function rtGirAnahtar(){ return 'rt-gir-' + rtAnahtarMod(); }
 function rtGirSay(){
   const s = rtJson(rtGirAnahtar(), null);
   if (!s || !isFinite(s.n)) return 0;
   return s.n - (s.son === rtBugun() ? 1 : 0);
 }
+// Yetişkin: bütün hız/seviye kayıtlarını aynı anda başlat (rutinde henüz gelmemiş oyun da girilen günleri kaçırmasın)
+function rtHepsiniKur(){
+  if (mod === 'cocuk') return;
+  try { Object.keys(RT_GH).forEach(id => rtGunDurum(id)); Object.keys(RT_GZ_A).forEach(id => rtGzDurum(id)); rtKwGun(); } catch(e){}
+}
 function rtGirIsaretle(){
   if (mod === 'cocuk' || rt.ek || !rt.plan) return;
+  rtHepsiniKur();
   const yapilan = rt.plan.ids.filter((id, i) => id !== 'din' && rt.plan.bit[i] === 'yapildi').length;
   if (yapilan < 2) return;
   const t = rtBugun(), s = rtJson(rtGirAnahtar(), null) || { n:0, son:null };
@@ -6681,14 +6690,20 @@ function rtGirIsaretle(){
   lsYaz(rtGirAnahtar(), JSON.stringify(s));
 }
 function rtGunDurum(id){
-  const k = 'rt-gh2-' + id + '-' + rtAnahtarMod(), g = RT_GH[id];
+  const k = 'rt-gh3-' + id + '-' + rtAnahtarMod(), g = RT_GH[id];
+  let s = rtJson(k, null);
+  if (!s || !isFinite(s.h0)) { s = { h0: Math.min(g.tavan, rtGunDurum2(id).h), n0: rtGirSay() }; lsYaz(k, JSON.stringify(s)); }
+  return { h: Math.min(g.tavan, s.h0 + (RT_GH_ADIM[id] || 1) * Math.max(0, rtGirSay() - s.n0)) };
+}
+function rtGunDurum2(id){
+  const k = 'rt-gh2-' + id + '-' + rtAnahtarMod(), g = Object.assign({}, RT_GH[id], { tavan: { met:250, ob:180, km:400, bg:400, pd:300 }[id] });
   let s = rtJson(k, null);
   if (!s || !isFinite(s.h0)) {
     const eski = rtJson('rt-gh-' + id + '-' + rtAnahtarMod(), null);
     s = { h0: eski && isFinite(eski.h) ? eski.h : g.ilk(), n0: rtGirSay() };
     lsYaz(k, JSON.stringify(s));
   }
-  return { h: Math.min(g.tavan, s.h0 + (RT_GH_ADIM[id] || 1) * Math.max(0, rtGirSay() - s.n0)) };
+  return { h: Math.min(g.tavan, s.h0 + (RT_GH_ADIM2[id] || 1) * Math.max(0, rtGirSay() - s.n0)) };
 }
 function rtGunHiz(id){
   const g = RT_GH[id], s = rtGunDurum(id);
@@ -6702,24 +6717,31 @@ function rtGunZordu(id){
 // ---- Yetişkin oyunları: zorluk puanı girilen gün başına +1 (seviye = 12 puan; 7 Aralık 2026). rtGzZordu artık çağrılmıyor.
 const RT_GZ = { yk:1, sy:1, kw:1, gk:1, hv:1, sr:1, tt:1, ng:1, dg:1, sa:1 };
 // Sayı Avı: yetişkin için kolaydan zora seçilmiş merdiven (her basamak 12 puan)
-const SA_YG = ['s3', 's4', 's5', 's6', 's7', 's8', 's9', 's10', 's11', 's12', 'n1', 'n6', 'n7', 'n2'];
+const SA_YG = ['s3', 's4', 's5', 'n1', 's6', 's7', 'n2', 's8', 's9', 's10', 'n6', 'n7', 's11', 's12'];
+const SA_YG_ESKI = ['s3', 's4', 's5', 's6', 's7', 's8', 's9', 's10', 's11', 's12', 'n1', 'n6', 'n7', 'n2'];
 function saYgListe(){ const L = saUygun(); return SA_YG.map(id => L.findIndex(x => x.id === id)).filter(i => i >= 0); }
 // Kelime Yakala (yetişkin): 4 aşama x 40 puan; her aşamada gösterim hızı (ms) yavaş yavaş kısalır
 const KW_YG = [ { mod:'tek', ad:'Tek kelime', a:1000, b:600 }, { mod:'iki', ad:'İki kelime', a:1000, b:650 },
                 { mod:'uc', ad:'Üç kelime', a:1000, b:700 }, { mod:'karisik', ad:'Karışık', a:700, b:500 } ];
 const KW_YG_ADIM = 40;
+// Kelime Yakala (yetişkin): GİRİLEN GÜNE bağlı (7 Aralık 2026, 3 danışman planı): her girilen gün -10 ms, aşama 30 gün, 4 aşama ≈ 4 ay
+const KW_GUN = 30;
+function rtKwGun(){
+  const k = 'rt-kwg-' + rtAnahtarMod();
+  let s = rtJson(k, null);
+  if (!s || !isFinite(s.d0)) { s = { d0: 2 * rtOyDurum('kw').p, n0: rtGirSay() }; lsYaz(k, JSON.stringify(s)); }
+  return Math.max(0, Math.min(4 * KW_GUN - 1, s.d0 + Math.max(0, rtGirSay() - s.n0)));
+}
 function rtKwY(){
-  // oynayışa bağlı: her aşama 15 oynayış, her oynayışta 20 ms hızlanır
-  const p = rtOyDurum('kw').p, k = Math.min(3, Math.floor(p / KW_OY_ADIM)), g = KW_OY[k];
-  const j = Math.min(KW_OY_ADIM - 1, p - k * KW_OY_ADIM);
-  return { mod:g.mod, ad:g.ad, ms: g.a - 20 * j };
+  const d = rtKwGun(), k = Math.min(3, Math.floor(d / KW_GUN)), g = KW_OY[k];
+  return { mod:g.mod, ad:g.ad, ms: g.a - 10 * (d - k * KW_GUN) };
 }
 // ---- Yetişkin rutini: Kelime Yakala ve Sayıyı Yakala takvim gününe değil OYNAYIŞA bağlı ilerler (7 Aralık 2026)
 // kw: p = oynayış sayısı (0..60); sy: p = seviye sırası. Ek tur sayılmaz. 14 günden uzun arada bir kez geri.
 const KW_OY = [ { mod:'tek', ad:'Tek kelime', a:500 }, { mod:'iki', ad:'İki kelime', a:600 },
                 { mod:'uc', ad:'Üç kelime', a:700 }, { mod:'karisik', ad:'Karışık', a:600 } ];
 const KW_OY_ADIM = 15;
-const RT_OY = { kw:1, sy:1 };
+const RT_OY = {};   // 7 Aralık 2026: kw ve sy de girilen güne bağlandı (rtKwGun, rtGzDurum); rtOyDurum yalnız göç için
 function rtOyTavan(id){ return id === 'kw' ? KW_OY.length * KW_OY_ADIM : RT_LIST.sy.uygun().length - 1; }
 function rtOyAnahtar(id){ return 'rt-oy-' + id + '-' + rtAnahtarMod(); }
 function rtOyDurum(id){
@@ -6754,13 +6776,52 @@ function rtOyBitir(id, zordu, erken, olc){
 }
 const RT_GZ_ADIM = 12;
 function rtGzAnahtar(id){ return 'rt-gz-' + id + '-' + rtAnahtarMod(); }
-function rtGzTavan(id){ if (id === 'sa') return saYgListe().length * RT_GZ_ADIM - 1; if (id === 'kw') return KW_YG.length * KW_YG_ADIM - 1; return RT_LIST[id].uygun().length * RT_GZ_ADIM - 1; }
+// 7 Aralık 2026 (3 danışman planı): her oyun ~6 ayda (≈180 girilen gün) tavana; seviye başına puan oyuna göre
+const RT_GZ_A = { yk:16, sy:15, gk:20, sa:13, hv:15, sr:15, tt:22, ng:16, dg:14 };
+function rtGzA(id){ return RT_GZ_A[id] || RT_GZ_ADIM; }
+// rutindeki seviye sırası (id listesi)
+function rtGzIdler(id){
+  if (id === 'sa') { const L = saUygun(); return SA_YG.filter(x => L.some(v => v.id === x)); }
+  return RT_LIST[id].uygun().map(v => v.id);
+}
+// sürüm 94'teki sıra (yalnız göç için): ara seviyeler (…b) yok, sy ve sa eski sırada
+function rtGzEskiIdler(id){
+  if (id === 'sa') { const L = saUygun(); return SA_YG_ESKI.filter(x => L.some(v => v.id === x)); }
+  if (id === 'sy') return ['y1', 'y2', 'y3', 'y4', 'y5', 'y6', 'y7', 'y8', 'y9', 'y10'];
+  return rtGzIdler(id).filter(x => !/^y\d+b$/.test(x));
+}
+function rtGzTavan(id){ if (id === 'kw') return KW_YG.length * KW_YG_ADIM - 1; return rtGzIdler(id).length * rtGzA(id) - 1; }
 function rtGzDurum(id){
-  // girilen gün başına +1 (takvim günü değil)
+  const k3 = 'rt-gz3-' + id + '-' + rtAnahtarMod();
+  let s = rtJson(k3, null);
+  if (!s || !isFinite(s.z0)) {
+    // göç: eski seviyenin id'sini bul, yeni listede aynı id'den (ve aynı seviye içi oranla) devam et
+    const A = rtGzA(id), eski = rtGzEskiIdler(id), yeni = rtGzIdler(id);
+    let ei = 0, kesir = 0;
+    if (id === 'sy' && rtJson('rt-oy-sy-' + rtAnahtarMod(), null)) ei = rtOyDurum('sy').p;
+    else { const z = rtGzDurum2(id).z; ei = Math.floor(z / RT_GZ_ADIM); kesir = (z % RT_GZ_ADIM) / RT_GZ_ADIM; }
+    ei = Math.max(0, Math.min(eski.length - 1, ei));
+    const yi = Math.max(0, yeni.indexOf(eski[ei]));
+    s = { z0: yi * A + Math.round(kesir * A), n0: rtGirSay(), sonN: null };
+    lsYaz(k3, JSON.stringify(s));
+  }
+  return { z: Math.max(0, Math.min(rtGzTavan(id), s.z0 + Math.max(0, rtGirSay() - s.n0))) };
+}
+// sy freni: son oynayışta 10'da 5'in altıysa, iki oynayış arasında biriken artış verilmez (seviye geri gitmez)
+function rtSyFren(olc){
+  rtGzDurum('sy');
+  const k3 = 'rt-gz3-sy-' + rtAnahtarMod(), s = rtJson(k3, null), n = rtGirSay();
+  if (!s) return;
+  if (olc != null && isFinite(olc) && olc < 0.5 && s.sonN != null) s.n0 += Math.max(0, n - s.sonN);
+  s.sonN = n;
+  lsYaz(k3, JSON.stringify(s));
+}
+function rtGzDurum2(id){
+  // sürüm 93-94: girilen gün başına +1, seviye 12 puan (yalnız göç için okunur)
   const k2 = 'rt-gz2-' + id + '-' + rtAnahtarMod();
   let s2 = rtJson(k2, null);
   if (!s2 || !isFinite(s2.z0)) { s2 = { z0: rtGzDurumEski(id).z, n0: rtGirSay() }; lsYaz(k2, JSON.stringify(s2)); }
-  return { z: Math.max(0, Math.min(rtGzTavan(id), s2.z0 + Math.max(0, rtGirSay() - s2.n0))) };
+  return { z: Math.max(0, Math.min(rtGzEskiIdler(id).length * RT_GZ_ADIM - 1, s2.z0 + Math.max(0, rtGirSay() - s2.n0))) };
 }
 function rtGzDurumEski(id){
   const k = rtGzAnahtar(id), t = rtBugun();
@@ -6776,9 +6837,13 @@ function rtGzDurumEski(id){
   s.z = Math.max(0, Math.min(rtGzTavan(id), s.z));
   return s;
 }
-function rtGzSeviye(id){ if (RT_OY[id]) return id === 'sy' ? rtOyDurum('sy').p : Math.min(3, Math.floor(rtOyDurum('kw').p / KW_OY_ADIM)); if (id === 'sa') { const l = saYgListe(); return l[Math.min(l.length - 1, Math.floor(rtGzDurum('sa').z / RT_GZ_ADIM))]; } if (id === 'kw') return Math.min(5, Math.floor(rtGzDurum('kw').z / KW_YG_ADIM)); return Math.min(RT_LIST[id].uygun().length - 1, Math.floor(rtGzDurum(id).z / RT_GZ_ADIM)); }
+function rtGzSeviye(id){
+  if (id === 'kw') return Math.min(3, Math.floor(rtKwGun() / KW_GUN));
+  const ids = rtGzIdler(id), hedef = ids[Math.min(ids.length - 1, Math.floor(rtGzDurum(id).z / rtGzA(id)))];
+  return Math.max(0, (id === 'sa' ? saUygun() : RT_LIST[id].uygun()).findIndex(v => v.id === hedef));
+}
 // Seviye içi ilerleme 0..1 (kolay haftada alttaki seviye de baştan başlamasın diye aynı kesir kullanılır)
-function rtGzKesir(id){ return (rtGzDurum(id).z % RT_GZ_ADIM) / (RT_GZ_ADIM - 1); }
+function rtGzKesir(id){ const A = rtGzA(id); return (rtGzDurum(id).z % A) / (A - 1); }
 // Rutinde süre çarpanı: seviyenin başında 1,3 kat rahat, sonunda seviyenin kendi değeri
 function rtGzCarpan(id){
   if (mod === 'cocuk' || !RT_GZ[id] || RT_OY[id] || typeof rtHizKilitli !== 'function' || !rtHizKilitli()) return 1;
@@ -6894,13 +6959,19 @@ function rtWpm(i, tur){
   if (mod === 'cocuk') return ({ '1-2':20, '3-4':50, '5-6':90, '7-8':110 }[sinif]) + i * 10;
   return (tur === 'pd' ? 150 : 200) + i * 25;
 }
+// Tekrarlı Okuma (yetişkin): 3 tur, 180 kelime/dk varsayımı + 40 sn pay
+function rtTrSure(b){
+  if (mod === 'cocuk') return b;
+  try { const sv = RT_LIST.tr.uygun()[rtIdxEtkin('tr')]; if (sv && sv.kelime) return Math.max(b, Math.round(3 * sv.kelime / 180 * 60) + 40); } catch(e){}
+  return b;
+}
 // Süre tavanı (saniye)
 function rtSureTavan(id){
   const k = RT_EGZ[id].kat, t = rtTur();
   if (k === 'dinlen' && mod === 'cocuk') return dinZaman().u1;   // göz kırpma + gözler açık nefes + gözler kapalı nefes + ışık + uzağa bakma
-  if (t === 'ilk') return id === 'tr' ? 210 : { isinma: sinif === '1-2' ? 80 : 60, gorme: 100, dikkat: 120, oku: 150, dinlen: 30 }[k];
-  if (t === 'orta') return id === 'tr' ? 270 : { isinma: 90, gorme: 120, dikkat: 150, oku: 210, dinlen: 30 }[k];
-  if (id === 'tr') return 330;
+  if (t === 'ilk') return id === 'tr' ? rtTrSure(210) : { isinma: sinif === '1-2' ? 80 : 60, gorme: 100, dikkat: 120, oku: 150, dinlen: 30 }[k];
+  if (t === 'orta') return id === 'tr' ? rtTrSure(270) : { isinma: 90, gorme: 120, dikkat: 150, oku: 210, dinlen: 30 }[k];
+  if (id === 'tr') return rtTrSure(330);
   return { isinma: 120, gorme: 150, dikkat: 180, oku: 240, dinlen: 170 }[k];
 }
 function rtN(id){ return RT_LIST[id] ? RT_LIST[id].uygun().length : RT_OZEL[id].n; }
@@ -6929,7 +7000,7 @@ function rtIlk(){
   if (!v) { v = rtBugun(); lsYaz('rt-ilk-' + rtAnahtarMod(), v); }
   return v;
 }
-function rtKolayHafta(){ return Math.floor(rtTamamSay() / 7) % 4 === 3; }   // her 4. 7'lik (7 tamamlanan rutin) kolay
+function rtKolayHafta(){ if (mod !== 'cocuk') return false; return Math.floor(rtTamamSay() / 7) % 4 === 3; }   // her 4. 7'lik (7 tamamlanan rutin) kolay
 function rtIdx(id){
   if (mod !== 'cocuk' && RT_GZ[id]) return rtGzSeviye(id);
   const n = rtN(id);
@@ -6966,12 +7037,25 @@ function rtTamamSay(){
   return v;
 }
 // Gün A: Metronom, Öbek okuma, Kelime Yakala, Kayan Metin + göz egzersizi. Gün B: Metronom, Tekrarlı Okuma, Buğulu Okuma, Mavi Perde + dikkat egzersizi.
+const RT_EK_A = ['sy', 'gk', 'sa', 'yk'], RT_EK_B = ['hv', 'sr', 'tt', 'dg', 'ng'];
+function rtEkSiraAnahtar(A){ return 'rt-eks-' + (A ? 'A' : 'B') + '-' + rtAnahtarMod(); }
+function rtEkSira(A, varsayilan){
+  const v = parseInt(lsOku(rtEkSiraAnahtar(A)), 10);
+  if (isFinite(v)) return v;
+  lsYaz(rtEkSiraAnahtar(A), String(varsayilan));
+  return varsayilan;
+}
+function rtEkSiraIlerlet(A){
+  if (mod === 'cocuk' || rt.ek) return;
+  const v = parseInt(lsOku(rtEkSiraAnahtar(A)), 10);
+  lsYaz(rtEkSiraAnahtar(A), String((isFinite(v) ? v : 0) + 1));
+}
 function rtPlanOlustur(kisa){
   const t = rtBugun(), g = rtGecmis();
   const top = rtTamamSay(), A = top % 2 === 0, k = Math.floor(top / 2);
   const ilk = rtTur() === 'ilk';
-  const ekHavuz = (A ? ['sy', 'gk', 'sa', 'yk'] : ['hv', 'sr', 'tt', 'dg', 'ng']).filter(x => !(ilk && (x === 'gk' || x === 'ng')));
-  const ek = ekHavuz[k % ekHavuz.length];
+  const ekHavuz = (A ? RT_EK_A : RT_EK_B).filter(x => !(ilk && (x === 'gk' || x === 'ng')));
+  const ek = ekHavuz[(mod === 'cocuk' ? k : rtEkSira(A, k)) % ekHavuz.length];
   let ana = A ? ['ob', 'kw', 'km'] : ['tr', 'bg', 'pd'];
   if (!rtTrListe().length) ana = ana.map(x => x === 'tr' ? 'km' : x);
   const ids = kisa ? ['met', ana[k % 3], 'din'] : ['met', ...ana, ek, 'din'];
@@ -7082,6 +7166,7 @@ function rtAdimBitti(){
 
 // ---- ekranlar
 function rtAnaKur(){
+  rtHepsiniKur();
   rt.ek = false;
   rt.plan = rtPlanAl();
   rtIlk();
@@ -7369,6 +7454,8 @@ el('rt-fb-devam').onclick = () => {
   } else {
     // yetişkin: düğme yok; hızlar girilen güne göre artar (rtGirIsaretle)
     const d = 0;
+    if (id === 'sy') rtSyFren(rt.olc);
+    if (RT_EK_A.includes(id) || RT_EK_B.includes(id)) rtEkSiraIlerlet(RT_EK_A.includes(id));
     if (RT_OY[id]) rtOyBitir(id, false, rt.erken, rt.olc);
     else if (mod !== 'cocuk' && RT_GZ[id]) {
       // oyun: zorluk puanı günlük kendiliğinden artar; 'Zordu' / 'anlamadım' 3 puan geri çeker
@@ -7612,7 +7699,7 @@ if ('serviceWorker' in navigator) {
 }
 // Güncelleme: açılışta ve uygulamaya geri dönünce surum.json'a bakar; yeni sürüm varsa üstte şerit çıkar.
 // Ana ekranın altında her zaman 'Sürüm N · Güncelle' düğmesi durur (önbelleği temizleyip yeniden yükler).
-const UYG_SURUM = 94;
+const UYG_SURUM = 95;
 (() => {
   const egzersizde = () => !!document.querySelector('[id$="-calis"]:not(.hidden)') || (document.getElementById('rt-bar') && document.getElementById('rt-bar').classList.contains('on'));
   async function guncelle() {
