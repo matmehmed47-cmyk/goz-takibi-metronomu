@@ -2089,7 +2089,7 @@ const KM_AYAR = {
 };
 let kmMod = 'tek', kmWpm = 250, kmSinif = '3-4';
 let kmAktif = false, kmDur = false, kmRaf = null, kmMetin = null, kmTimer = null;
-let kmKelime = 0, kmToplam = 0, kmSatirlar = [], kmSon = 0, kmGecen = 0, kmSpans = [];
+let kmSonK = 0, kmKelime = 0, kmToplam = 0, kmSatirlar = [], kmSon = 0, kmGecen = 0, kmSpans = [];
 
 function kmArayuzKur(){
   const a = hizAyar(KM_AYAR[mod], rtSinifZorunlu() ? sinif : kmSinif, 30, 70);
@@ -2168,6 +2168,8 @@ function kmKonumla(){
   else px = 30 / Math.max(1, kmToplam);
   const y = ilk.y + (kmKelime - ilk.i) * px;
   const kapH = el('km-metin').clientHeight;
+  // bitiş: son satır okuma hizasından (üstten %30) ekranın en üstüne çıkana kadar devam (7 Aralık 2026)
+  kmSonK = Math.max(kmToplam, ilk.i + (son.y - ilk.y + kapH * 0.3) / Math.max(0.01, px));
   ic.style.transform = 'translate3d(0,' + (kapH * 0.3 - y).toFixed(2) + 'px,0)';
 }
 window.addEventListener('resize', () => { if (kmSpans.length) { kmHesapla(); kmKonumla(); } });
@@ -2187,7 +2189,7 @@ function kmDurumYaz(){
     const kalan = Math.max(0, hizAyar(KM_AYAR[mod], rtSinifZorunlu() ? sinif : kmSinif, 30, 70).sure - kmGecen);
     yazi = kwSaat(kalan);
   } else {
-    const yuzde = kmToplam ? Math.min(100, Math.round(kmKelime / kmToplam * 100)) : 0;
+    const yuzde = kmToplam ? Math.min(100, Math.floor(kmKelime / Math.max(kmToplam, kmSonK) * 100)) : 0;
     yazi = '%' + yuzde;
   }
   if (yazi !== kmSonYazi) { kmSonYazi = yazi; el('km-kalan').textContent = yazi; }
@@ -2221,7 +2223,7 @@ function kmKare(t){
     kmKelime += dt * kmWpm / 60;
     kmGecen += dt;
     if (kmMod === 'sureli' && kmGecen >= hizAyar(KM_AYAR[mod], rtSinifZorunlu() ? sinif : kmSinif, 30, 70).sure) return kmBitir('Süre bitti. Eline sağlık!');
-    if (kmKelime >= kmToplam) {
+    if (kmKelime >= Math.max(kmToplam, kmSonK)) {
       if (kmMod === 'sureli') kmYukle();
       else return kmBitir('Metin bitti. Eline sağlık!');
     }
@@ -6651,7 +6653,7 @@ function rtMetDurum(){
   if (s.son && rtGunFark(t, s.son) > 7) { s.pen += 5 * Math.min(3, Math.ceil((rtGunFark(t, s.son) - 7) / 14)); s.son = t; lsYaz(k, JSON.stringify(s)); }
   return s;
 }
-// ---- Yetişkin: günlük +1 hız (takvim günü; ara verince en çok +3 birikir; 'Zordu' hızı 3 geri çeker)
+// ---- Yetişkin: hız girilen gün başına artar (RT_GH_ADIM; takvim değil, 7 Aralık 2026). rtGunZordu artık çağrılmıyor.
 const RT_GH = {
   met: { tavan:250, taban:60,  ilk:() => [120, 150, 180][Math.min(2, rtIdx('met'))] },
   ob:  { tavan:180, taban:40,  ilk:() => [60, 90, 120, 150, 180][Math.min(4, rtIdx('ob'))] },
@@ -6660,13 +6662,33 @@ const RT_GH = {
   pd:  { tavan:300, taban:100, ilk:() => 150 + rtIdx('pd') * 25 }
 };
 function rtGunVar(id){ return mod !== 'cocuk' && !!RT_GH[id]; }
+// 7 Aralık 2026: artış takvime değil GİRİLEN GÜNE bağlı. Rutinde en az 2 adım bitirilen her gün sayaç +1;
+// artış ertesi girişte görünür (gün içinde hız değişmez). Girilmeyen günler hiçbir şeyi değiştirmez.
+const RT_GH_ADIM = { met:1, ob:1, km:2, bg:2, pd:1 };
+function rtGirAnahtar(){ return 'rt-gir-' + rtAnahtarMod(); }
+function rtGirSay(){
+  const s = rtJson(rtGirAnahtar(), null);
+  if (!s || !isFinite(s.n)) return 0;
+  return s.n - (s.son === rtBugun() ? 1 : 0);
+}
+function rtGirIsaretle(){
+  if (mod === 'cocuk' || rt.ek || !rt.plan) return;
+  const yapilan = rt.plan.ids.filter((id, i) => id !== 'din' && rt.plan.bit[i] === 'yapildi').length;
+  if (yapilan < 2) return;
+  const t = rtBugun(), s = rtJson(rtGirAnahtar(), null) || { n:0, son:null };
+  if (s.son === t) return;
+  s.n = (isFinite(s.n) ? s.n : 0) + 1; s.son = t;
+  lsYaz(rtGirAnahtar(), JSON.stringify(s));
+}
 function rtGunDurum(id){
-  const k = 'rt-gh-' + id + '-' + rtAnahtarMod(), g = RT_GH[id], t = rtBugun();
+  const k = 'rt-gh2-' + id + '-' + rtAnahtarMod(), g = RT_GH[id];
   let s = rtJson(k, null);
-  if (!s || !isFinite(s.h)) { s = { h: g.ilk(), son: t }; lsYaz(k, JSON.stringify(s)); }
-  const fark = s.son ? rtGunFark(t, s.son) : 0;
-  if (fark > 0) { s.h = Math.min(g.tavan, s.h + Math.min(3, fark)); s.son = t; lsYaz(k, JSON.stringify(s)); }
-  return s;
+  if (!s || !isFinite(s.h0)) {
+    const eski = rtJson('rt-gh-' + id + '-' + rtAnahtarMod(), null);
+    s = { h0: eski && isFinite(eski.h) ? eski.h : g.ilk(), n0: rtGirSay() };
+    lsYaz(k, JSON.stringify(s));
+  }
+  return { h: Math.min(g.tavan, s.h0 + (RT_GH_ADIM[id] || 1) * Math.max(0, rtGirSay() - s.n0)) };
 }
 function rtGunHiz(id){
   const g = RT_GH[id], s = rtGunDurum(id);
@@ -6677,7 +6699,7 @@ function rtGunZordu(id){
   s.h = Math.max(g.taban, s.h - 3);
   lsYaz(k, JSON.stringify(s));
 }
-// ---- Yetişkin oyunları: zorluk puanı (takvim günü +1; seviye = 12 puan; ara verince en çok +3; 'Zordu' -3)
+// ---- Yetişkin oyunları: zorluk puanı girilen gün başına +1 (seviye = 12 puan; 7 Aralık 2026). rtGzZordu artık çağrılmıyor.
 const RT_GZ = { yk:1, sy:1, kw:1, gk:1, hv:1, sr:1, tt:1, ng:1, dg:1, sa:1 };
 // Sayı Avı: yetişkin için kolaydan zora seçilmiş merdiven (her basamak 12 puan)
 const SA_YG = ['s3', 's4', 's5', 's6', 's7', 's8', 's9', 's10', 's11', 's12', 'n1', 'n6', 'n7', 'n2'];
@@ -6734,6 +6756,13 @@ const RT_GZ_ADIM = 12;
 function rtGzAnahtar(id){ return 'rt-gz-' + id + '-' + rtAnahtarMod(); }
 function rtGzTavan(id){ if (id === 'sa') return saYgListe().length * RT_GZ_ADIM - 1; if (id === 'kw') return KW_YG.length * KW_YG_ADIM - 1; return RT_LIST[id].uygun().length * RT_GZ_ADIM - 1; }
 function rtGzDurum(id){
+  // girilen gün başına +1 (takvim günü değil)
+  const k2 = 'rt-gz2-' + id + '-' + rtAnahtarMod();
+  let s2 = rtJson(k2, null);
+  if (!s2 || !isFinite(s2.z0)) { s2 = { z0: rtGzDurumEski(id).z, n0: rtGirSay() }; lsYaz(k2, JSON.stringify(s2)); }
+  return { z: Math.max(0, Math.min(rtGzTavan(id), s2.z0 + Math.max(0, rtGirSay() - s2.n0))) };
+}
+function rtGzDurumEski(id){
   const k = rtGzAnahtar(id), t = rtBugun();
   let s = rtJson(k, null);
   if (!s || !isFinite(s.z)) {
@@ -6744,8 +6773,6 @@ function rtGzDurum(id){
     s = { z: id === 'kw' ? [0, 25, 40, 68, 96, 120][Math.min(5, Math.max(0, v))] : Math.max(0, v) * RT_GZ_ADIM, son: t };
     lsYaz(k, JSON.stringify(s));
   }
-  const fark = s.son ? rtGunFark(t, s.son) : 0;
-  if (fark > 0) { s.z = Math.min(rtGzTavan(id), s.z + Math.min(3, fark)); s.son = t; lsYaz(k, JSON.stringify(s)); }
   s.z = Math.max(0, Math.min(rtGzTavan(id), s.z));
   return s;
 }
@@ -7040,7 +7067,7 @@ function rtAdimBitti(){
   if (!rt.sureDoldu) {
     if (id === 'pd') rt.erken = pdToplam > 0 && pdKelime / pdToplam < 0.7;
     else if (mod !== 'cocuk' && id === 'ob') rt.erken = obekSpan.length > 0 && obekIdx / obekSpan.length < 0.7;
-    else if (mod !== 'cocuk' && id === 'km') rt.erken = kmToplam > 0 && kmKelime / kmToplam < 0.7;
+    else if (mod !== 'cocuk' && id === 'km') rt.erken = kmToplam > 0 && kmKelime / Math.max(kmToplam, kmSonK) < 0.7;
     else if (mod !== 'cocuk' && id === 'bg') rt.erken = bgToplamKelime > 0 && bgOkunan / bgToplamKelime < 0.7;
     else { const sn = rtPlanSn(id); if (sn && rt.bas) rt.erken = (sn - ((performance.now() - rt.bas) / 1000 - 3)) > 10; }
   }
@@ -7289,8 +7316,9 @@ function rtFbKur(id, sonuc){
   el('rt-fb-sonuc').textContent = temaAktif() ? tmCumle(id) : ((rt.sureDoldu ? 'Süre doldu. ' : '') + oran + sonuc);
   tmMiniKur(el('rt-mini-fb'), true);
   const okuma = RT_EGZ[id].kat === 'oku' && id !== 'tr';
-  el('rt-fb-z').classList.toggle('hidden', mod === 'cocuk');
-  el('rt-fb-an').classList.toggle('hidden', mod === 'cocuk' ? !rtCocukAnla(id) : !okuma);
+  // 7 Aralık 2026: yetişkinde Kolaydı/Tam/Zordu ve Anladın mı? düğmeleri kaldırıldı (rastgele basılıyordu)
+  el('rt-fb-z').classList.add('hidden');
+  el('rt-fb-an').classList.toggle('hidden', mod === 'cocuk' ? !rtCocukAnla(id) : true);
   el('rt-fb-zk').classList.toggle('hidden', !rtCocukZor(id));
   document.querySelectorAll('#ekran-rt-fb [data-rtz], #ekran-rt-fb [data-rtan], #ekran-rt-fb [data-rtzk]').forEach(b => b.classList.remove('sel'));
   rtFbHazir();
@@ -7302,8 +7330,7 @@ function rtFbHazir(){
     el('rt-fb-devam').disabled = !((!rtCocukAnla(id) || rt.an) && (!rtCocukZor(id) || rt.zk));
     return;
   }
-  const okuma = RT_EGZ[id].kat === 'oku' && id !== 'tr';
-  el('rt-fb-devam').disabled = !(rt.z && (!okuma || rt.an));
+  el('rt-fb-devam').disabled = false;
 }
 document.querySelectorAll('[data-rtzk]').forEach(b => b.onclick = () => {
   rt.zk = b.dataset.rtzk;
@@ -7340,9 +7367,9 @@ el('rt-fb-devam').onclick = () => {
     }
     else rtPfBitir(id, rt.olc);
   } else {
-    let d = { kolay: 1, tam: 0, zor: -1 }[rt.z] || 0;
-    if (RT_EGZ[id].kat === 'oku' && id !== 'tr' && rt.an !== 'evet') d = Math.min(d, rt.an === 'hayir' ? -1 : 0);
-    if (RT_OY[id]) rtOyBitir(id, d < 0, rt.erken, rt.olc);
+    // yetişkin: düğme yok; hızlar girilen güne göre artar (rtGirIsaretle)
+    const d = 0;
+    if (RT_OY[id]) rtOyBitir(id, false, rt.erken, rt.olc);
     else if (mod !== 'cocuk' && RT_GZ[id]) {
       // oyun: zorluk puanı günlük kendiliğinden artar; 'Zordu' / 'anlamadım' 3 puan geri çeker
       if (d < 0) rtGzZordu(id);
@@ -7362,6 +7389,7 @@ el('rt-fb-devam').onclick = () => {
   rt.plan.say = rt.plan.say || [];
   rt.plan.say[rt.adim] = rt.yeterli !== false;
   rtPlanKaydet();
+  rtGirIsaretle();
   rtSonraki();
 };
 
