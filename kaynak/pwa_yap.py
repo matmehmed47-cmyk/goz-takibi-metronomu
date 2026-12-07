@@ -46,9 +46,15 @@ const UYG_SURUM = {SURUM};
   async function guncelle() {{
     const b = document.getElementById('gnc-serit-dugme'), a = document.getElementById('gnc-alt-dugme');
     [b, a].forEach(x => {{ if (x) {{ x.disabled = true; x.textContent = 'Güncelleniyor…'; }} }});
-    try {{ if (navigator.serviceWorker) {{ const rr = await navigator.serviceWorker.getRegistrations(); await Promise.all(rr.map(x => x.update().catch(() => {{}}))); }} }} catch (e) {{}}
-    try {{ const k = await caches.keys(); await Promise.all(k.map(x => caches.delete(x))); }} catch (e) {{}}
-    location.replace(location.pathname + '?g=' + Date.now());
+    // her adım en çok 3 sn bekler; takılırsa yine de yeniden yükler
+    const git = () => location.replace(location.pathname + '?g=' + Date.now());
+    const yedek = setTimeout(git, 6000);
+    const sinirli = (p) => Promise.race([p, new Promise(r => setTimeout(r, 3000))]);
+    // eski kayıtlı kopyayı tamamen kaldır: service worker kaydını sil + önbelleği boşalt (sayfa açılınca yeniden kaydolur)
+    try {{ if (navigator.serviceWorker) {{ const rr = await sinirli(navigator.serviceWorker.getRegistrations()); if (rr) await sinirli(Promise.all(rr.map(x => x.unregister().catch(() => {{}})))); }} }} catch (e) {{}}
+    try {{ if (window.caches) {{ const k = await sinirli(caches.keys()); if (k) await sinirli(Promise.all(k.map(x => caches.delete(x)))); }} }} catch (e) {{}}
+    clearTimeout(yedek);
+    git();
   }}
   // adres çubuğundaki ?g=... izini temizle
   if (/[?&]g=/.test(location.search)) {{ try {{ history.replaceState(null, '', location.pathname); }} catch (e) {{}} }}
