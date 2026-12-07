@@ -1933,7 +1933,7 @@ const KELIME_BANKASI = __KELIMELER__;
 function kelimeBanka(m){ return m === 'cocuk' ? KELIME_BANKASI[sinif] : KELIME_BANKASI.yetiskin; }
 const KW_AYAR = {
   cocuk:    { min:600, max:2500, varsayilan:1200, sureler:[30, 60, 90],  sure:60 },
-  yetiskin: { min:200, max:1500, varsayilan:700,  sureler:[60, 120, 180], sure:120 }
+  yetiskin: { min:200, max:1500, varsayilan:700,  sureler:[60, 120, 180], sure:120, adetler:[60, 120, 180], adet:120 }
 };
 const KW_MOD_ACIKLAMA = {
   tek: 'Her seferinde tek kelime.',
@@ -1943,6 +1943,9 @@ const KW_MOD_ACIKLAMA = {
 };
 let kwKim = 'yetiskin', kwMod = 'tek', kwHiz = 700, kwSure = 120;
 let kwAktif = false, kwTimer = null, kwGorulen = new Set();
+// Yetişkin: görev süreyle değil GÖSTERİM SAYISIYLA biter (7 Aralık 2026; rutinde 120)
+let kwAdet = 120, kwSay = 0;
+function kwAdetModu(){ return kwKim !== 'cocuk'; }
 
 // Metinlerden doğal öbekleri çıkar (her kişi grubu için bir kez)
 const kwMetinHavuz = {};
@@ -2012,6 +2015,18 @@ function kwArayuzKur(){
   el('kw-hiz-yazi').textContent = '(' + (kwHiz / 1000).toLocaleString('tr', {minimumFractionDigits:1, maximumFractionDigits:2}) + ' sn)';
   const k = el('kw-sureler');
   k.innerHTML = '';
+  if (k.previousElementSibling) k.previousElementSibling.textContent = kwAdetModu() ? 'Gösterim sayısı' : 'Süre';
+  if (kwAdetModu()) {
+    a.adetler.forEach(n => {
+      const b = document.createElement('button');
+      b.id = 'kw-adet-' + n;
+      b.textContent = n + ' gösterim';
+      if (n === kwAdet) b.classList.add('sel');
+      b.onclick = () => { kwAdet = n; kwArayuzKur(); };
+      k.appendChild(b);
+    });
+    return;
+  }
   a.sureler.forEach(s => {
     const b = document.createElement('button');
     b.id = 'kw-sure-' + s;
@@ -2037,7 +2052,8 @@ el('kw-basla').onclick = () => {
   kwAktif = true;
   kwDur = false;
   kwButonlar();
-  el('kw-kalan').textContent = kwSaat(kwSure);
+  kwSay = 0;
+  el('kw-kalan').textContent = kwAdetModu() ? '0 / ' + kwAdet : kwSaat(kwSure);
   goster('ekran-kw-calis');
   kwGeriSay(3);
 };
@@ -2056,6 +2072,18 @@ function kwCalistir(){
     if (!kwAktif) return;
     if (kwDur) { kwTimer = setTimeout(kare, 50); return; }
     const t = performance.now();
+    if (kwAdetModu()) {
+      if (t >= kwSonraki) {
+        if (kwSay >= kwAdet) return kwBitir('Bitti. Eline sağlık!');
+        const tur = kwMod === 'karisik' ? (kwSay < kwAdet / 3 ? 'tek' : (kwSay < kwAdet * 2 / 3 ? 'iki' : 'uc')) : kwMod;
+        el('kw-sahne').textContent = kwSec(tur);
+        kwSay++;
+        kwSonraki = t + kwHiz;
+        el('kw-kalan').textContent = kwSay + ' / ' + kwAdet;
+      }
+      kwTimer = setTimeout(kare, 10);
+      return;
+    }
     if (t >= kwBitis) return kwBitir('Bitti. Eline sağlık!');
     if (t >= kwSonraki) {
       let tur = kwMod;
@@ -6751,6 +6779,7 @@ const RT_OZEL = {
     kwMod = mod === 'cocuk' ? ['tek', 'tek', 'iki', 'iki', 'uc', 'karisik'][i] : rtKwY().mod;
     kwHiz = mod === 'cocuk' ? [1800, 1400, 1900, 1500, 1800, 1600][i] : rtKwY().ms;
     kwSure = KW_AYAR[mod].sure;
+    kwAdet = KW_AYAR[mod].adet || 120;
     kwArayuzKur();
     el('kw-basla').click();
   } },
@@ -7081,6 +7110,8 @@ function rtTrSure(b){
 // Süre tavanı (saniye)
 function rtSureTavan(id){
   const k = RT_EGZ[id].kat, t = rtTur();
+  // Kelime Yakala (yetişkin) gösterim sayısıyla biter; güvenlik sınırı 120 gösterime rahat yetsin
+  if (id === 'kw' && mod !== 'cocuk') return Math.max(150, Math.ceil((KW_AYAR.yetiskin.adet || 120) * rtKwY().ms / 1000) + 40);
   if (k === 'dinlen' && mod === 'cocuk') return dinZaman().u1;   // göz kırpma + gözler açık nefes + gözler kapalı nefes + ışık + uzağa bakma
   if (t === 'ilk') return id === 'tr' ? rtTrSure(210) : { isinma: sinif === '1-2' ? 80 : 60, gorme: 100, dikkat: 120, oku: 150, dinlen: 30 }[k];
   if (t === 'orta') return id === 'tr' ? rtTrSure(270) : { isinma: 90, gorme: 120, dikkat: 150, oku: 210, dinlen: 30 }[k];
@@ -7229,10 +7260,11 @@ function rtTik(){
   // ilerleme çubuğu ne kadar kaldığını gösterir
   const id = rt.plan.ids[rt.adim], gec = (performance.now() - rt.bas) / 1000;
   const pn = rtPlanSn(id) || rtSureTavan(id);
-  el('rt-ilerle-ic').style.width = Math.min(100, Math.max(0, (gec - 3) / pn * 100)) + '%';
+  const kwSayac = mod !== 'cocuk' && id === 'kw';
+  el('rt-ilerle-ic').style.width = (kwSayac ? Math.min(100, kwSay / Math.max(1, kwAdet) * 100) : Math.min(100, Math.max(0, (gec - 3) / pn * 100))) + '%';
   // çocuk: 'Adımı bitir' hiç yok; adım süre dolunca kendiliğinden biter
   el('rt-bar-bitir').classList.toggle('hidden', mod === 'cocuk');
-  el('rt-bar-yazi').textContent = 'Rutin ' + (rt.adim + 1) + '/' + rt.plan.ids.length + ' · kalan ' + rtSaat(kalan);
+  el('rt-bar-yazi').textContent = 'Rutin ' + (rt.adim + 1) + '/' + rt.plan.ids.length + (kwSayac ? ' · ' + kwSay + ' / ' + kwAdet : ' · kalan ' + rtSaat(kalan));
   if (kalan <= 0) rtZorlaBitir(true);
 }
 function rtDurdurEgzersiz(){
@@ -7264,6 +7296,7 @@ function rtAdimBitti(){
   if (!rt.sureDoldu) {
     if (id === 'pd') rt.erken = pdToplam > 0 && pdKelime / pdToplam < 0.7;
     else if (mod !== 'cocuk' && id === 'ob') rt.erken = obekSpan.length > 0 && obekIdx / obekSpan.length < 0.7;
+    else if (mod !== 'cocuk' && id === 'kw') rt.erken = kwSay / Math.max(1, kwAdet) < 0.7;
     else if (mod !== 'cocuk' && id === 'km') rt.erken = kmToplam > 0 && kmKelime / Math.max(kmToplam, kmSonK) < 0.7;
     else if (mod !== 'cocuk' && id === 'bg') rt.erken = bgToplamKelime > 0 && bgOkunan / bgToplamKelime < 0.7;
     else { const sn = rtPlanSn(id); if (sn && rt.bas) rt.erken = (sn - ((performance.now() - rt.bas) / 1000 - 3)) > 10; }
@@ -7436,7 +7469,7 @@ function rtAdimGoster(){
   const i = id === 'din' ? 0 : rtIdxEtkin(id);
   { const ya = el('rt-adim-acik'); ya.textContent = rtYonerge(id, i); ya.style.whiteSpace = 'pre-line'; }
   el('rt-adim-sev').textContent = id === 'din' ? '' : 'Bugünkü seviye: ' + rtSeviyeTanim(id, i);
-  el('rt-adim-sure').textContent = (mod !== 'cocuk' && (id === 'km' || id === 'bg' || id === 'ob') ? 'Metin bitince biter. En çok ' + rtSaat(rtSureTavan(id)) + ' sürer.' : 'En çok ' + rtSaat(rtSureTavan(id)) + ' sürer. Süre dolunca otomatik biter.') + (rt.ek ? ' Ek tur: seviye değişmez, kayda geçmez.' : '');
+  el('rt-adim-sure').textContent = (mod !== 'cocuk' && id === 'kw' ? (KW_AYAR.yetiskin.adet + ' gösterim bitince biter.') : mod !== 'cocuk' && (id === 'km' || id === 'bg' || id === 'ob') ? 'Metin bitince biter. En çok ' + rtSaat(rtSureTavan(id)) + ' sürer.' : 'En çok ' + rtSaat(rtSureTavan(id)) + ' sürer. Süre dolunca otomatik biter.') + (rt.ek ? ' Ek tur: seviye değişmez, kayda geçmez.' : '');
   rt.adimda = false; rt.calis = false; rt.acilamadi = false;
   tmMiniKur(el('rt-mini-adim'), false);
   // çocuk: 'Bu adımı atla' yok (kolay kaçışı önler); yalnızca egzersiz açılamazsa görünür
